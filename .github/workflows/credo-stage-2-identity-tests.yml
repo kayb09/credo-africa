@@ -7,7 +7,9 @@ on:
       - credo-merchant-identity-v1
     paths:
       - 'tests/security/**'
+      - 'tests/identity/**'
       - 'docs/audit/live-public-schema.sql'
+      - 'supabase/migrations/20261216090000_merchant_onboarding_foundation.sql'
       - 'supabase/drafts/007_*'
       - 'supabase/drafts/008_*'
       - 'supabase/drafts/009_*'
@@ -39,3 +41,9 @@ jobs:
         run: |
           set -euo pipefail
           bash tests/security/run.sh
+
+      - name: Run isolated merchant identity suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tests/identity/run.sh
