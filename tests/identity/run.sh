@@ -38,7 +38,7 @@ uc=00000000-0000-4000-8000-000000000013
 reqa=30000000-0000-4000-8000-000000000001
 reqa2=30000000-0000-4000-8000-000000000002
 reqb=30000000-0000-4000-8000-000000000004
-value 'anonymous cannot execute initial RPC' true "SELECT NOT has_function_privilege('anon','public.create_initial_merchant(uuid,text,text,text,text)','EXECUTE')"
+value 'anonymous cannot execute initial RPC' t "SELECT NOT has_function_privilege('anon','public.create_initial_merchant(uuid,text,text,text,text)','EXECUTE')"
 denied 'anonymous cannot read owners' "SET ROLE anon; SELECT count(*) FROM public.owners"
 denied 'anonymous cannot read businesses' "SET ROLE anon; SELECT count(*) FROM public.businesses"
 a=$(psql_exec -qAt -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','$ua',false); SELECT * FROM public.create_initial_merchant('$reqa','Owner Alpha','Alpha Shop','retail','Durban')" | tail -n 1)
