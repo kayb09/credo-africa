@@ -1,0 +1,122 @@
+name: Credo Merchant Identity V1 Local Environment Smoke Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-supabase-smoke:
+    name: Start isolated Supabase services
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SUPABASE_WORKDIR: ${{ github.workspace }}/tools/identity-local/credo-africa-identity-local
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install pinned Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.4.0
+
+      - name: Verify Supabase CLI version
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(supabase --version)"
+          if [[ "$actual" != "3.4.0" ]]; then
+            echo "Expected Supabase CLI 3.4.0; version check failed." >&2
+            exit 1
+          fi
+          echo "Supabase CLI version verified."
+
+      - name: Initialize disposable local project
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -e "$SUPABASE_WORKDIR" ]]; then
+            echo "Expected a fresh disposable workspace; refusing to overwrite it." >&2
+            exit 1
+          fi
+          mkdir -p "$SUPABASE_WORKDIR"
+          cd "$SUPABASE_WORKDIR"
+          supabase init --yes
+
+          CONFIG="$SUPABASE_WORKDIR/supabase/config.jsonc"
+          test -f "$CONFIG"
+          python3 - "$CONFIG" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          config = Path(sys.argv[1]).read_text(encoding="utf-8")
+          ids = re.findall(r'(?m)^\s*"project_id"\s*:\s*"([^"]+)"', config)
+          if ids != ["credo-africa-identity-local"]:
+              raise SystemExit("Local project identifier did not match the required value.")
+          print("Local project identifier verified.")
+          PY
+
+          if [[ -e "$SUPABASE_WORKDIR/supabase/.temp/project-ref" ]]; then
+            echo "A hosted project link was found in the disposable workspace." >&2
+            exit 1
+          fi
+          if [[ -d "$SUPABASE_WORKDIR/supabase/migrations" ]] && \
+             find "$SUPABASE_WORKDIR/supabase/migrations" -type f -name '*.sql' -print -quit | grep -q .; then
+            echo "Unexpected migration files found in the fresh smoke-test workspace." >&2
+            exit 1
+          fi
+
+      - name: Start local Supabase services
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$SUPABASE_WORKDIR"
+          if ! supabase start >/dev/null 2>&1; then
+            echo "Local Supabase startup failed; startup output is withheld to avoid logging local credentials." >&2
+            exit 1
+          fi
+
+      - name: Verify loopback endpoints, PostgreSQL, and Auth
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import socket
+          import struct
+          from urllib.parse import urlparse
+          from urllib.request import urlopen
+
+          api_url = "http://127.0.0.1:54321"
+          database_host = "127.0.0.1"
+          database_port = 54322
+          api = urlparse(api_url)
+          if api.scheme != "http" or api.hostname not in {"127.0.0.1", "::1", "localhost"}:
+              raise SystemExit("API endpoint failed loopback validation.")
+          if database_host not in {"127.0.0.1", "::1", "localhost"}:
+              raise SystemExit("Database endpoint failed loopback validation.")
+
+          # PostgreSQL SSLRequest: the one-byte S/N reply proves the server answered.
+          with socket.create_connection((database_host, database_port), timeout=10) as conn:
+              conn.sendall(struct.pack("!II", 8, 80877103))
+              if conn.recv(1) not in {b"S", b"N"}:
+                  raise SystemExit("PostgreSQL did not return a valid SSLRequest response.")
+
+          with urlopen(api_url + "/auth/v1/health", timeout=10) as response:
+              if response.status != 200:
+                  raise SystemExit("Local Supabase Auth health check failed.")
+
+          print("Loopback endpoints, PostgreSQL, and local Auth verified.")
+          PY
+
+      - name: Stop local Supabase services
+        if: always()
+        shell: bash
+        run: |
+          if command -v supabase >/dev/null 2>&1 && \
+             [[ -f "$SUPABASE_WORKDIR/supabase/config.jsonc" ]]; then
+            cd "$SUPABASE_WORKDIR"
+            supabase stop --no-backup >/dev/null 2>&1 || true
+          fi
