@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+﻿#!/usr/bin/env bash
 set -Eeuo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 command -v docker >/dev/null 2>&1 || { echo 'ERROR: docker is required' >&2; exit 2; }
