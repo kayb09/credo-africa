@@ -1,0 +1,41 @@
+name: Credo Isolated Security Regression Tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - credo-merchant-identity-v1
+    paths:
+      - 'tests/security/**'
+      - 'docs/audit/live-public-schema.sql'
+      - 'supabase/drafts/007_*'
+      - 'supabase/drafts/008_*'
+      - 'supabase/drafts/009_*'
+      - 'supabase/drafts/010_*'
+      - '.github/workflows/credo-stage-2-identity-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-postgres-security-tests:
+    name: Isolated PostgreSQL 17 security regression suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Verify required local tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker --version
+          node --version
+          bash --version
+
+      - name: Run isolated security regression suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tests/security/run.sh
