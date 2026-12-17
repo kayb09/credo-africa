@@ -1126,9 +1126,9 @@ test("Recovery Officer owner linking is atomic, approved-only, idempotent and pr
       select count(*)::int as count, bool_or(target_owner_id = $3) as target_owner_matches
       from credo_private.recovery_audit_events
       where case_id=$1 and event_type='owner_linked' and actor_user_id=$2
-    `, [successCase, officerId]);
+    `, [successCase, officerId, candidateOwner]);
     assert.equal(audit.rows[0].count, 1);
-    assert.equal(audit.rows[0].target_owner_id, candidateOwner);
+    assert.equal(audit.rows[0].target_owner_matches, true);
 
     const replay = await invokeLink(officerToken, successCase, candidateOwner);
     assert.equal(replay.status, 200);
