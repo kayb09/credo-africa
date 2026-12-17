@@ -22,7 +22,7 @@ Appeal decisions are deliberately excluded from this endpoint and require a sepa
 - No historical match: at least two distinct class B corroborators. Class D may support but does not replace either B source.
 - Other request with an accessible historic phone: class E current phone control plus at least one class B corroborator and class C historical consistency.
 
-Only supporting evidence with complete source-traceability metadata counts. A class B source must be independently sourced and have a distinct independence group. Any recorded pending, inconclusive or contradictory evidence blocks approval. All five officer attestations must be true. Unsupported case combinations fail closed.
+Only supporting evidence with complete source-traceability metadata counts. A class B source must be independently sourced and have both a distinct independence group and a distinct source identity label. Any recorded pending, inconclusive or contradictory evidence blocks approval. All five officer attestations must be true. Unsupported case combinations fail closed.
 
 These checks enforce recorded evidence metadata and officer attestations; they cannot independently prove that a human source is genuinely independent. That verification remains an operational duty and must be audited.
 

@@ -73,7 +73,7 @@ jobs:
           echo "SUPABASE_PUBLISHABLE_KEY=$local_key" >> "$GITHUB_ENV"
           echo "SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
           echo "DB_URL=$DB_URL" >> "$GITHUB_ENV"
-          echo "MAILPIT_URL=http://127.0.0.1:54324" >> "$GITHUB_ENV"
+          echo "MAILPIT_URL=http://127.0.0.1:54334" >> "$GITHUB_ENV"
           echo "RECOVERY_OFFICER_FUNCTION_URL=http://127.0.0.1:54321/functions/v1/recovery-officer-authz" >> "$GITHUB_ENV"
           echo "RECOVERY_CASE_INTAKE_URL=http://127.0.0.1:54321/functions/v1/recovery-case-intake" >> "$GITHUB_ENV"
           echo "RECOVERY_CASE_STATUS_URL=http://127.0.0.1:54321/functions/v1/recovery-case-status" >> "$GITHUB_ENV"

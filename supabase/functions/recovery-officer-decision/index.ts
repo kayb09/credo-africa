@@ -49,6 +49,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       if (error.message.includes("evidence_standard_not_met")) return json(409, { error: "evidence_standard_not_met" });
       if (error.message.includes("evidence_conflict_or_unresolved")) return json(409, { error: "evidence_conflict_or_unresolved" });
       if (error.message.includes("approval_attestations_incomplete")) return json(409, { error: "approval_attestations_incomplete" });
+      if (error.message.includes("case_phone_status_mismatch")) return json(409, { error: "case_phone_status_mismatch" });
       if (error.message.includes("case_not_decidable") || error.message.includes("invalid_decision") || error.message.includes("invalid_decision_reason") || error.message.includes("appeal_decision_requires_separate_review")) return json(409, { error: "decision_not_accepted" });
       console.error("Recovery decision RPC failed", error.message);
       return json(503, { error: "decision_unavailable" });

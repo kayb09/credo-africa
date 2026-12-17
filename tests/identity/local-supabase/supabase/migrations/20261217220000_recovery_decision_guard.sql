@@ -61,11 +61,20 @@ begin
   if v_case.case_kind <> 'recovery' then
     raise exception 'appeal_decision_requires_separate_review' using errcode = '22023';
   end if;
+  if (v_case.request_category = 'phone_lost' and v_case.historic_phone_status <> 'lost')
+     or (v_case.request_category = 'phone_changed' and v_case.historic_phone_status <> 'changed')
+     or (v_case.request_category = 'phone_shared' and v_case.historic_phone_status <> 'shared')
+     or (v_case.request_category = 'phone_reassigned' and v_case.historic_phone_status <> 'possibly_reassigned') then
+    raise exception 'case_phone_status_mismatch' using errcode = '22023';
+  end if;
   if v_case.status not in ('requested', 'awaiting_evidence', 'under_review', 'escalated') then
     raise exception 'case_not_decidable' using errcode = '22023';
   end if;
-  if p_decision not in ('approved', 'rejected', 'escalated') then
+  if p_decision is null or p_decision not in ('approved', 'rejected', 'escalated') then
     raise exception 'invalid_decision' using errcode = '22023';
+  end if;
+  if p_reason_code is null then
+    raise exception 'invalid_decision_reason' using errcode = '22023';
   end if;
   if p_decision = 'approved' and p_reason_code <> 'evidence_standard_met' then
     raise exception 'invalid_decision_reason' using errcode = '22023';

@@ -25,7 +25,7 @@ enabled = false
 
 [local_smtp]
 enabled = true
-port = 54324
+port = 54334
 
 [auth]
 enabled = true
