@@ -1,0 +1,70 @@
+name: Credo Local Supabase Auth Integration Tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - credo-merchant-identity-v1
+    paths:
+      - 'identity-auth.js'
+      - 'tests/identity/auth-integration.test.js'
+      - 'tests/identity/local-supabase/**'
+      - '.github/workflows/credo-auth-integration.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  local-supabase-auth:
+    name: Disposable Supabase Auth end-to-end tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install pinned test dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-save --package-lock=false supabase@3.6.0 @supabase/supabase-js@2.120.1
+
+      - name: Validate isolated Supabase configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx supabase --workdir tests/identity/local-supabase config validate --output-format json
+
+      - name: Start isolated Supabase Auth services
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx supabase --workdir tests/identity/local-supabase start \
+            -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          npx supabase --workdir tests/identity/local-supabase status -o env > /tmp/credo-supabase.env
+          set -a
+          source /tmp/credo-supabase.env
+          set +a
+          local_key="${PUBLISHABLE_KEY:-${ANON_KEY:-}}"
+          test -n "$API_URL"
+          test -n "$local_key"
+          echo "SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "SUPABASE_PUBLISHABLE_KEY=$local_key" >> "$GITHUB_ENV"
+          echo "MAILPIT_URL=http://127.0.0.1:54324" >> "$GITHUB_ENV"
+
+      - name: Verify real Auth flows
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/identity/auth-integration.test.js
+
+      - name: Stop disposable Supabase stack
+        if: always()
+        shell: bash
+        run: |
+          npx supabase --workdir tests/identity/local-supabase stop --no-backup || true
