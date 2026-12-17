@@ -15,9 +15,10 @@ const DB_URL = process.env.DB_URL;
 const FUNCTION_URL = process.env.RECOVERY_OFFICER_FUNCTION_URL;
 const INTAKE_URL = process.env.RECOVERY_CASE_INTAKE_URL;
 const STATUS_URL = process.env.RECOVERY_CASE_STATUS_URL;
+const QUEUE_URL = process.env.RECOVERY_OFFICER_QUEUE_URL;
 
 for (const [name, value] of Object.entries({
-  SUPABASE_URL, SUPABASE_KEY, SERVICE_ROLE_KEY, DB_URL, FUNCTION_URL, INTAKE_URL, STATUS_URL,
+  SUPABASE_URL, SUPABASE_KEY, SERVICE_ROLE_KEY, DB_URL, FUNCTION_URL, INTAKE_URL, STATUS_URL, QUEUE_URL,
 })) {
   assert.ok(value, `${name} must point to the disposable local Supabase stack`);
 }
@@ -65,6 +66,15 @@ async function invokeEdge(accessToken) {
   });
   return { status: response.status, body: await response.json() };
 }
+async function invokeQueue(accessToken, body) {
+  const response = await fetch(QUEUE_URL, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + accessToken, apikey: SUPABASE_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
 test("local Supabase Auth + verified TOTP + private role store enforce Recovery Officer access and revocation", async () => {
   const db = new Client({ connectionString: DB_URL });
   await db.connect();
@@ -76,6 +86,7 @@ test("local Supabase Auth + verified TOTP + private role store enforce Recovery 
   let userId;
   let reviewerUserId;
   let assignmentId;
+  let caseId;
 
   try {
     const created = await admin.auth.admin.createUser({
@@ -132,6 +143,19 @@ test("local Supabase Auth + verified TOTP + private role store enforce Recovery 
     assert.equal(edgeWithoutRole.status, 403);
     assert.equal(edgeWithoutRole.body.error, "recovery_officer_required");
 
+    const queuedCase = await db.query(
+      `insert into credo_private.recovery_cases
+        (claimant_user_id, idempotency_key, request_category, previous_business_name,
+         general_trading_area, business_category, profile_use_period, historic_phone_status)
+       values ($1, $2, 'no_match', 'Queue Test', 'Diepkloof', 'retail', '2026', 'lost')
+       returning id`,
+      [userId, randomUUID()],
+    );
+    caseId = queuedCase.rows[0].id;
+    const queueWithoutRole = await invokeQueue(verified.data.access_token, { limit: 10 });
+    assert.equal(queueWithoutRole.status, 403);
+    assert.equal(queueWithoutRole.body.error, "recovery_officer_required");
+
     const assignment = await db.query(
       `insert into credo_private.recovery_officer_assignments
         (user_id, role, status)
@@ -140,6 +164,14 @@ test("local Supabase Auth + verified TOTP + private role store enforce Recovery 
       [userId],
     );
     assignmentId = assignment.rows[0].id;
+
+    const queueAllowed = await invokeQueue(verified.data.access_token, { limit: 10 });
+    assert.equal(queueAllowed.status, 200);
+    assert.equal(queueAllowed.body.items.length, 1);
+    assert.equal(queueAllowed.body.items[0].case_reference, caseId);
+    assert.equal(queueAllowed.body.items[0].previous_business_name, "Queue Test");
+    assert.equal(Object.hasOwn(queueAllowed.body.items[0], "claimant_user_id"), false);
+    assert.equal(Object.hasOwn(queueAllowed.body.items[0], "candidate_owner_id"), false);
 
     const allowed = await authorizeRecoveryOfficer({
       authorization: `Bearer ${verified.data.access_token}`,
@@ -185,9 +217,16 @@ test("local Supabase Auth + verified TOTP + private role store enforce Recovery 
     const edgeRevoked = await invokeEdge(verified.data.access_token);
     assert.equal(edgeRevoked.status, 403);
     assert.equal(edgeRevoked.body.error, "recovery_officer_required");
+    const queueRevoked = await invokeQueue(verified.data.access_token, { limit: 10 });
+    assert.equal(queueRevoked.status, 403);
+    assert.equal(queueRevoked.body.error, "recovery_officer_required");
   } finally {
     if (assignmentId) {
       await db.query("delete from credo_private.recovery_officer_assignments where id = $1", [assignmentId]);
+    }
+    if (caseId) {
+      await db.query("delete from credo_private.recovery_audit_events where case_id = $1", [caseId]);
+      await db.query("delete from credo_private.recovery_cases where id = $1", [caseId]);
     }
     if (userId) await admin.auth.admin.deleteUser(userId);
     if (reviewerUserId) await admin.auth.admin.deleteUser(reviewerUserId);
