@@ -33,6 +33,10 @@ function makeClient() {
 
 test("redirect targets are same-origin application paths and omit query/hash state", () => {
   assert.equal(auth.redirectUrl(location), "https://credo.example/merchant");
+  assert.equal(
+    auth.redirectUrl({ protocol: "https:", origin: "https://credo.example", pathname: "//attacker.example/callback" }),
+    "https://credo.example//attacker.example/callback",
+  );
   assert.throws(() => auth.redirectUrl({ protocol: "file:", origin: "null", pathname: "/index.html" }));
 });
 

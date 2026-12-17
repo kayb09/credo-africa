@@ -10,7 +10,14 @@
     if (!current || !/^https?:$/.test(current.protocol)) {
       throw new Error("Authentication requires an HTTP or HTTPS application origin.");
     }
-    return new URL(current.pathname || "/", current.origin).toString();
+    const target = new URL(current.origin);
+    target.pathname = current.pathname || "/";
+    target.search = "";
+    target.hash = "";
+    if (target.origin !== current.origin) {
+      throw new Error("Authentication callback must remain on the application origin.");
+    }
+    return target.toString();
   }
 
   function signUpWithEmailPassword(client, email, password, locationLike) {
