@@ -93,3 +93,9 @@ The founder approves the review-channel architecture in this document as the dir
 - no browser PIN/localStorage authority, no direct browser access to privileged linking, and no automatic linking by phone match.
 
 This approves the architecture direction only. It does not approve implementation, schema changes, Edge Function creation or deployment, hosted configuration, staging or production access, live recovery, or merchant linking. The remaining release gates in section 6 must be resolved before recovery case implementation begins. Each hosted or production action continues to require separate explicit authorization.
+
+
+## 8. Related policy and readiness records
+
+- [Retention schedule proposal](./existing-merchant-recovery-retention-proposal.md) — proposed periods only; awaiting founder approval and South African privacy/legal review.
+- [Recovery Officer authorization readiness assessment](./recovery-officer-authorization-readiness.md) — read-only repository findings; confirms that no server-managed Recovery Officer role or dedicated recovery Edge Function is currently present in the inspected branch.
