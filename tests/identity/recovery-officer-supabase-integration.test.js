@@ -187,6 +187,159 @@ test("local Supabase Auth + verified TOTP + private role store enforce Recovery 
       await db.query("delete from credo_private.recovery_officer_assignments where id = $1", [assignmentId]);
     }
     if (userId) await admin.auth.admin.deleteUser(userId);
+    if (reviewerUserId) await admin.auth.admin.deleteUser(reviewerUserId);
+    await db.end();
+  }
+});
+
+
+test("private recovery case schema enforces isolation, minimal evidence metadata, idempotency and appeal eligibility", async () => {
+  const db = new Client({ connectionString: DB_URL });
+  await db.connect();
+  const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const email = `credo-recovery-case-${randomUUID()}@example.test`;
+  let userId;
+  let reviewerUserId;
+  let caseId;
+  let appealId;
+
+  try {
+    const created = await admin.auth.admin.createUser({ email, email_confirm: true });
+    assert.ifError(created.error);
+    userId = created.data.user.id;
+    const reviewer = await admin.auth.admin.createUser({ email: 'credo-recovery-reviewer-' + randomUUID() + '@example.test', email_confirm: true });
+    assert.ifError(reviewer.error);
+    reviewerUserId = reviewer.data.user.id;
+
+    const access = await db.query(`
+      select
+        has_table_privilege('anon', 'credo_private.recovery_cases', 'select') as anon_case_read,
+        has_table_privilege('authenticated', 'credo_private.recovery_cases', 'select') as user_case_read,
+        has_table_privilege('anon', 'credo_private.recovery_evidence_items', 'select') as anon_evidence_read,
+        has_table_privilege('authenticated', 'credo_private.recovery_evidence_items', 'select') as user_evidence_read,
+        has_table_privilege('anon', 'credo_private.recovery_audit_events', 'select') as anon_audit_read,
+        has_table_privilege('authenticated', 'credo_private.recovery_audit_events', 'select') as user_audit_read,
+        has_table_privilege('service_role', 'credo_private.recovery_cases', 'insert') as service_case_insert,
+        has_table_privilege('service_role', 'credo_private.recovery_evidence_items', 'insert') as service_evidence_insert,
+        has_table_privilege('service_role', 'credo_private.recovery_audit_events', 'insert') as service_audit_insert
+    `);
+    assert.deepEqual(access.rows[0], {
+      anon_case_read: false,
+      user_case_read: false,
+      anon_evidence_read: false,
+      user_evidence_read: false,
+      anon_audit_read: false,
+      user_audit_read: false,
+      service_case_insert: true,
+      service_evidence_insert: true,
+      service_audit_insert: true,
+    });
+
+    const rls = await db.query(`
+      select
+        (select relrowsecurity from pg_class where oid='credo_private.recovery_cases'::regclass) as cases_rls,
+        (select relrowsecurity from pg_class where oid='credo_private.recovery_evidence_items'::regclass) as evidence_rls,
+        (select relrowsecurity from pg_class where oid='credo_private.recovery_audit_events'::regclass) as audit_rls
+    `);
+    assert.deepEqual(rls.rows[0], { cases_rls: true, evidence_rls: true, audit_rls: true });
+
+    const inserted = await db.query(`
+      insert into credo_private.recovery_cases
+        (claimant_user_id, idempotency_key, request_category, previous_business_name,
+         general_trading_area, business_category, profile_use_period, historic_phone_status)
+      values ($1, $2, 'no_match', 'Old Trading Name', 'Diepkloof', 'retail',
+              'Around 2024', 'lost')
+      returning id
+    `, [userId, randomUUID()]);
+    caseId = inserted.rows[0].id;
+
+    await db.query(`
+      insert into credo_private.recovery_evidence_items
+        (case_id, evidence_class, source_category, verification_method, outcome, independence_group, created_by)
+      values ($1, 'B', 'supplier', 'Independently contacted using a known business channel', 'pending', 'supplier-network-1', $2)
+    `, [caseId, userId]);
+
+    await db.query(`
+      insert into credo_private.recovery_audit_events
+        (case_id, actor_user_id, actor_role, event_type, reason_code)
+      values ($1, $2, 'claimant', 'request_created', 'no_match_intake')
+    `, [caseId, userId]);
+
+    await assert.rejects(
+      db.query(`
+        insert into credo_private.recovery_cases
+          (claimant_user_id, idempotency_key, request_category, previous_business_name,
+           general_trading_area, business_category, profile_use_period, historic_phone_status)
+        values ($1, $2, 'no_match', 'Second Profile', 'Diepkloof', 'retail',
+                'Around 2024', 'lost')
+      `, [userId, randomUUID()]),
+      (error) => error.code === "23505",
+      "a claimant cannot open a second active recovery case",
+    );
+
+    await assert.rejects(
+      db.query(`
+        update credo_private.recovery_cases
+        set status='rejected', decision_by=$2, decision_at=now(),
+            decision_reason_code='insufficient_evidence',
+            rejected_at=now(), appeal_deadline=now() + interval '30 days'
+        where id=$1
+      `, [caseId, userId]),
+      (error) => error.code === "23514",
+      "the claimant cannot be recorded as their own decision-maker",
+    );
+
+    await db.query(`
+      update credo_private.recovery_cases
+      set status='rejected', decision_by=$2, decision_at=now(),
+          decision_reason_code='insufficient_evidence',
+          rejected_at=now(), appeal_deadline=now() + interval '30 days'
+      where id=$1
+    `, [caseId, reviewerUserId]);
+
+    const appeal = await db.query(`
+      insert into credo_private.recovery_cases
+        (case_kind, claimant_user_id, parent_case_id, idempotency_key, request_category,
+         previous_business_name, general_trading_area, business_category, profile_use_period,
+         historic_phone_status)
+      values ('appeal', $1, $2, $3, 'no_match', 'Old Trading Name', 'Diepkloof',
+              'retail', 'Around 2024', 'lost')
+      returning id
+    `, [userId, caseId, randomUUID()]);
+    appealId = appeal.rows[0].id;
+
+    await assert.rejects(
+      db.query(`
+        insert into credo_private.recovery_cases
+          (case_kind, claimant_user_id, parent_case_id, idempotency_key, request_category,
+           previous_business_name, general_trading_area, business_category, profile_use_period,
+           historic_phone_status)
+        values ('appeal', $1, $2, $3, 'no_match', 'Old Trading Name', 'Diepkloof',
+                'retail', 'Around 2024', 'lost')
+      `, [userId, caseId, randomUUID()]),
+      (error) => error.code === "23505",
+      "only one appeal may be opened against a rejected case",
+    );
+
+    const privateRows = await db.query(
+      "select count(*)::int as count from credo_private.recovery_cases where id=$1 and claimant_user_id=$2",
+      [caseId, userId],
+    );
+    assert.equal(privateRows.rows[0].count, 1);
+  } finally {
+    if (caseId) {
+      await db.query("delete from credo_private.recovery_audit_events where case_id = $1", [caseId]);
+      await db.query("delete from credo_private.recovery_evidence_items where case_id = $1", [caseId]);
+      await db.query("delete from credo_private.recovery_cases where parent_case_id = $1", [caseId]);
+      await db.query("delete from credo_private.recovery_cases where id = $1", [caseId]);
+    }
+    if (appealId) {
+      await db.query("delete from credo_private.recovery_cases where id = $1", [appealId]);
+    }
+    if (userId) await admin.auth.admin.deleteUser(userId);
+    if (reviewerUserId) await admin.auth.admin.deleteUser(reviewerUserId);
     await db.end();
   }
 });
