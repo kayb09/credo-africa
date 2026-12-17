@@ -74,3 +74,7 @@ entrypoint = '../../../../supabase/functions/recovery-case-status/index.ts'
 [functions.recovery-officer-case-queue]
 verify_jwt = true
 entrypoint = '../../../../supabase/functions/recovery-officer-case-queue/index.ts'
+
+[functions.recovery-officer-case-detail]
+verify_jwt = true
+entrypoint = '../../../../supabase/functions/recovery-officer-case-detail/index.ts'

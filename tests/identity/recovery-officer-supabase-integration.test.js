@@ -494,3 +494,121 @@ test("claimant recovery intake and status endpoints enforce authentication, idem
     await db.end();
   }
 });
+
+test("Recovery Officer case detail requires MFA and active role and returns only review-safe intake and evidence metadata", async () => {
+  const detailUrl = process.env.RECOVERY_OFFICER_DETAIL_URL;
+  assert.ok(detailUrl, "RECOVERY_OFFICER_DETAIL_URL must point to disposable local Supabase");
+  const db = new Client({ connectionString: DB_URL });
+  await db.connect();
+  const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const email = `credo-detail-${randomUUID()}@example.test`;
+  const password = `Credo-Detail-${randomUUID()}!Aa1`;
+  let userId;
+  let caseId;
+  let evidenceId;
+  let assignmentId;
+  let accessToken;
+
+  async function invokeDetail(token, caseReference) {
+    const response = await fetch(detailUrl, {
+      method: "POST",
+      headers: {
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+        apikey: SUPABASE_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ case_reference: caseReference }),
+    });
+    return { status: response.status, body: await response.json() };
+  }
+
+  try {
+    const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    assert.ifError(created.error);
+    userId = created.data.user.id;
+    const claimant = createPublicClient();
+    const login = await claimant.auth.signInWithPassword({ email, password });
+    assert.ifError(login.error);
+    const aal1Token = login.data.session.access_token;
+
+    const inserted = await db.query(`
+      insert into credo_private.recovery_cases
+        (claimant_user_id, idempotency_key, request_category, previous_business_name,
+         general_trading_area, business_category, profile_use_period, historic_phone_status,
+         claimant_explanation)
+      values ($1, $2, 'no_match', 'Detail Test Business', 'Diepkloof', 'retail',
+              '2025', 'lost', 'I lost access to my previous number.')
+      returning id
+    `, [userId, randomUUID()]);
+    caseId = inserted.rows[0].id;
+
+    const noMfa = await invokeDetail(aal1Token, caseId);
+    assert.equal(noMfa.status, 403);
+    assert.equal(noMfa.body.error, "mfa_required");
+
+    const enrolled = await claimant.auth.mfa.enroll({ factorType: "totp", friendlyName: "Credo detail test" });
+    assert.ifError(enrolled.error);
+    const challenge = await claimant.auth.mfa.challenge({ factorId: enrolled.data.id });
+    assert.ifError(challenge.error);
+    const verified = await claimant.auth.mfa.verify({
+      factorId: enrolled.data.id,
+      challengeId: challenge.data.id,
+      code: totp(enrolled.data.totp.secret),
+    });
+    assert.ifError(verified.error);
+    accessToken = verified.data.access_token;
+
+    const noRole = await invokeDetail(accessToken, caseId);
+    assert.equal(noRole.status, 403);
+    assert.equal(noRole.body.error, "recovery_officer_required");
+
+    const assignment = await db.query(`
+      insert into credo_private.recovery_officer_assignments (user_id, role, status)
+      values ($1, 'recovery_officer', 'active') returning id
+    `, [userId]);
+    assignmentId = assignment.rows[0].id;
+
+    const evidence = await db.query(`
+      insert into credo_private.recovery_evidence_items
+        (case_id, evidence_class, source_category, verification_method, outcome,
+         independence_group, limitation_note, created_by)
+      values ($1, 'B', 'supplier', 'Contacted supplier using independently sourced contact details',
+              'pending', 'supplier-group-1', 'Awaiting confirmation', $2)
+      returning id
+    `, [caseId, userId]);
+    evidenceId = evidence.rows[0].id;
+
+    const allowed = await invokeDetail(accessToken, caseId);
+    assert.equal(allowed.status, 200);
+    assert.equal(allowed.body.case.case_reference, caseId);
+    assert.equal(allowed.body.case.claimant_explanation, "I lost access to my previous number.");
+    assert.equal(allowed.body.case.evidence.length, 1);
+    assert.equal(allowed.body.case.evidence[0].evidence_class, "B");
+    assert.equal(allowed.body.case.evidence[0].source_category, "supplier");
+    for (const forbidden of ["claimant_user_id", "candidate_owner_id", "decision_by", "decision_reason_code", "assigned_officer_user_id", "internal_notes", "audit_events"]) {
+      assert.equal(Object.hasOwn(allowed.body.case, forbidden), false, `case detail must not expose ${forbidden}`);
+    }
+    assert.equal(Object.hasOwn(allowed.body.case.evidence[0], "created_by"), false);
+    assert.equal(Object.hasOwn(allowed.body.case.evidence[0], "target_owner_id"), false);
+
+    const missing = await invokeDetail(accessToken, randomUUID());
+    assert.equal(missing.status, 404);
+    assert.deepEqual(missing.body, { error: "case_not_found" });
+
+    await db.query("update credo_private.recovery_officer_assignments set status='revoked', revoked_at=now() where id=$1", [assignmentId]);
+    const revoked = await invokeDetail(accessToken, caseId);
+    assert.equal(revoked.status, 403);
+    assert.equal(revoked.body.error, "recovery_officer_required");
+  } finally {
+    if (assignmentId) await db.query("delete from credo_private.recovery_officer_assignments where id=$1", [assignmentId]);
+    if (caseId) {
+      await db.query("delete from credo_private.recovery_audit_events where case_id=$1", [caseId]);
+      await db.query("delete from credo_private.recovery_evidence_items where case_id=$1", [caseId]);
+      await db.query("delete from credo_private.recovery_cases where id=$1", [caseId]);
+    }
+    if (userId) await admin.auth.admin.deleteUser(userId);
+    await db.end();
+  }
+});
