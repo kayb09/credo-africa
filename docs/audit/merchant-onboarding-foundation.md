@@ -69,29 +69,53 @@ integration were not changed.
 
 ## Verification status
 
-Passed locally:
+### Isolated CI verification
+
+The GitHub Actions workflow completed successfully on 17 December 2026:
+
+- Workflow run: [50044970720](https://github.com/kayb09/credo-africa/actions/runs/50044970720)
+- Commit: `a2df68f417f91c6a636d3c0534b8850262b1febb`
+- Existing PostgreSQL 17 security regression suite: passed.
+- Merchant Auth client unit tests: 11 passed, 0 failed.
+- Isolated PostgreSQL 17 merchant identity suite: 36 passed, 0 failed.
+- Overall workflow job: completed successfully.
+
+The identity suite ran against a disposable PostgreSQL 17 container in the
+GitHub Actions runner. It exercised anonymous denial, authenticated owner and
+business creation, idempotent retries, tenant-scoped reads, denied direct
+writes, preservation of historical IDs, verified-phone collision handling,
+verified-phone synchronization, atomic rollback, and cross-owner RLS behavior.
+The security suite and identity suite did not connect to hosted Supabase or
+production data.
+
+### Local checks and remaining verification
+
+Previously completed local checks include:
 
 - `node --test tests/identity/auth-client.test.js` — 11 tests passed.
 - `node --test tests/security/whatsapp-security.test.mjs` — 6 tests passed.
 - Static shell syntax check for `tests/identity/run.sh` — passed.
-- `git diff --check` — passed.
+- `git diff --check` — passed before the final fixture correction.
 
-Not run: the PostgreSQL identity suite and PostgreSQL security suite. Both
-require Docker, which is unavailable on the current Windows workstation; each
-stopped before starting a database. The Supabase CLI was also unavailable,
-and its temporary `npx` resolution attempt was blocked by npm registry access.
-The Auth client tests are unit tests with mocked Supabase methods; they do not
-verify actual OTP, email confirmation, OAuth callbacks, session persistence,
-or password recovery against a running Auth service. Those paths require the
-isolated Supabase Auth stack and synthetic test accounts. External SMS and
-Google OAuth delivery/callbacks additionally require separately authorized
-provider configuration and cannot be tested with real providers in this run.
-The isolated CI workflow must run these suites before the database migration
-or Identity milestone can be accepted. No SQL, migration, Docker container,
-Supabase service, or application runtime was executed during this work.
+The Auth client tests use mocked Supabase methods. The PostgreSQL CI tests
+validate the SQL against a synthetic Auth schema, not a running Supabase Auth
+service. They do not verify actual OTP delivery, email confirmation, Google
+OAuth callbacks, browser session persistence, or password recovery against
+Supabase Auth. Those paths still require a local or separately authorized
+non-production Supabase Auth stack with synthetic accounts. External SMS and
+Google OAuth delivery/callbacks require separately approved provider
+configuration and must not use production credentials for test setup.
 
-This implementation remains uncommitted and is **not ready for Stage 2
-acceptance** until PostgreSQL/Auth integration, existing-owner recovery
-behavior, and browser flow checks are resolved. It is ready for founder and
-engineering review as an implementation candidate, not a claim of verified
-hosted compatibility or production readiness.
+The current Windows workstation has no Docker runtime, so the database suites
+were executed in GitHub Actions rather than locally. No hosted Supabase
+service, production database, provider configuration, or application
+deployment was accessed or changed.
+
+### Acceptance status
+
+The implementation is committed on the feature branch and its isolated
+PostgreSQL/security CI gates pass. It is **not yet accepted as complete Stage
+2**. Remaining gates include real Supabase Auth integration tests, browser
+flow checks, a reviewed existing-owner recovery process, provider and abuse
+control decisions, and the later administrator and privacy/consent controls.
+No production migration or deployment is authorized by this verification.
