@@ -95,7 +95,7 @@ denied 'unconfirmed Auth phone cannot be synchronized' 22023 "SET ROLE authentic
 psql_exec -c "UPDATE auth.users SET phone_confirmed_at=now() WHERE id='00000000-0000-4000-8000-000000000014'"
 psql_exec -qAt -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000014',false); SELECT public.sync_verified_owner_phone()" >/dev/null
 value 'verified Auth phone sync updates the mapped owner' t "SELECT phone='+19999999014' AND auth_user_id='00000000-0000-4000-8000-000000000014' FROM public.owners WHERE id='$owner_d'"
-psql_exec -c "UPDATE auth.users SET phone='+19999999014', phone_confirmed_at=now() WHERE id='$ub'"
+psql_exec -c "UPDATE auth.users SET phone='+19999999015', phone_confirmed_at=now() WHERE id='$ub'"
 denied 'verified phone collision fails closed during sync' 23505 "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','$ub',false); SELECT public.sync_verified_owner_phone()"
 value 'phone collision leaves existing owner unchanged' t "SELECT phone IS NULL FROM public.owners WHERE id='$owner_b'"
 denied 'unlinked Auth user cannot synchronize an owner phone' P0002 "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','$uc',false); SELECT public.sync_verified_owner_phone()"
