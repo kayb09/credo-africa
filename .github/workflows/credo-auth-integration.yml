@@ -11,6 +11,7 @@ on:
       - 'playwright.config.js'
       - 'recovery-officer-authz.js'
       - 'recovery-officer-supabase-adapter.js'
+      - 'supabase/functions/recovery-officer-authz/**'
       - 'tests/browser/**'
       - 'tests/identity/auth-integration.test.js'
       - 'tests/identity/recovery-officer-supabase-integration.test.js'
@@ -51,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           npx supabase --workdir tests/identity/local-supabase start \
-            -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+            -x realtime,storage-api,imgproxy,postgres-meta,studio,logflare,vector,supavisor
           npx supabase --workdir tests/identity/local-supabase status -o env > /tmp/credo-supabase.env
           set -a
           source /tmp/credo-supabase.env
@@ -66,6 +67,7 @@ jobs:
           echo "SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
           echo "DB_URL=$DB_URL" >> "$GITHUB_ENV"
           echo "MAILPIT_URL=http://127.0.0.1:54324" >> "$GITHUB_ENV"
+          echo "RECOVERY_OFFICER_FUNCTION_URL=http://127.0.0.1:54321/functions/v1/recovery-officer-authz" >> "$GITHUB_ENV"
 
       - name: Verify real Auth flows
         shell: bash

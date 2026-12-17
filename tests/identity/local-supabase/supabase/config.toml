@@ -58,3 +58,7 @@ max_enrolled_factors = 10
 [auth.mfa.totp]
 enroll_enabled = true
 verify_enabled = true
+
+[functions.recovery-officer-authz]
+verify_jwt = true
+entrypoint = '../../../../supabase/functions/recovery-officer-authz/index.ts'

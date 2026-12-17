@@ -12,9 +12,10 @@ const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
 const SERVICE_ROLE_KEY = process.env.SERVICE_ROLE_KEY;
 const DB_URL = process.env.DB_URL;
+const FUNCTION_URL = process.env.RECOVERY_OFFICER_FUNCTION_URL;
 
 for (const [name, value] of Object.entries({
-  SUPABASE_URL, SUPABASE_KEY, SERVICE_ROLE_KEY, DB_URL,
+  SUPABASE_URL, SUPABASE_KEY, SERVICE_ROLE_KEY, DB_URL, FUNCTION_URL,
 })) {
   assert.ok(value, `${name} must point to the disposable local Supabase stack`);
 }
@@ -50,6 +51,18 @@ function createPublicClient() {
   });
 }
 
+async function invokeEdge(accessToken) {
+  const response = await fetch(FUNCTION_URL, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + accessToken,
+      apikey: SUPABASE_KEY,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  });
+  return { status: response.status, body: await response.json() };
+}
 test("local Supabase Auth + verified TOTP + private role store enforce Recovery Officer access and revocation", async () => {
   const db = new Client({ connectionString: DB_URL });
   await db.connect();
@@ -89,6 +102,10 @@ test("local Supabase Auth + verified TOTP + private role store enforce Recovery 
     assert.equal(aal1.allowed, false);
     assert.equal(aal1.code, "mfa_required");
 
+    const edgeAal1 = await invokeEdge(login.data.session.access_token);
+    assert.equal(edgeAal1.status, 403);
+    assert.equal(edgeAal1.body.error, "mfa_required");
+
     const enrolled = await userClient.auth.mfa.enroll({
       factorType: "totp",
       friendlyName: "Credo local integration test",
@@ -108,6 +125,10 @@ test("local Supabase Auth + verified TOTP + private role store enforce Recovery 
     assert.ifError(assurance.error);
     assert.equal(assurance.data.currentLevel, "aal2");
 
+    const edgeWithoutRole = await invokeEdge(verified.data.access_token);
+    assert.equal(edgeWithoutRole.status, 403);
+    assert.equal(edgeWithoutRole.body.error, "recovery_officer_required");
+
     const assignment = await db.query(
       `insert into credo_private.recovery_officer_assignments
         (user_id, role, status)
@@ -124,6 +145,10 @@ test("local Supabase Auth + verified TOTP + private role store enforce Recovery 
     assert.equal(allowed.allowed, true);
     assert.equal(allowed.principal.userId, userId);
     assert.equal(allowed.principal.assuranceLevel, "aal2");
+
+    const edgeAllowed = await invokeEdge(verified.data.access_token);
+    assert.equal(edgeAllowed.status, 200);
+    assert.deepEqual(edgeAllowed.body, { authorized: true, role: "recovery_officer", assuranceLevel: "aal2" });
 
     const privileges = await db.query(`
       select
@@ -153,6 +178,10 @@ test("local Supabase Auth + verified TOTP + private role store enforce Recovery 
     });
     assert.equal(revoked.allowed, false);
     assert.equal(revoked.code, "recovery_officer_required");
+
+    const edgeRevoked = await invokeEdge(verified.data.access_token);
+    assert.equal(edgeRevoked.status, 403);
+    assert.equal(edgeRevoked.body.error, "recovery_officer_required");
   } finally {
     if (assignmentId) {
       await db.query("delete from credo_private.recovery_officer_assignments where id = $1", [assignmentId]);

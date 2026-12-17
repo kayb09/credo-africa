@@ -84,3 +84,24 @@ No production migration was added. No hosted Supabase project was accessed. No R
 **Readiness: NOT READY FOR ROLE ACTIVATION OR MERCHANT RECOVERY.**
 
 The next safe step is to pass and review the new local Supabase integration workflow. After that, implement the actual Edge Function adapter in a Deno-compatible runtime and test the HTTP boundary. Founder Auth identity establishment and controlled role assignment remain separate prerequisites. The no-match intake and appeal process remain release gates before recovery case implementation.
+
+
+## 8. Deno Edge Function implementation candidate
+
+A Deno-compatible function source has now been added at `supabase/functions/recovery-officer-authz/index.ts`.
+
+Its deliberately narrow behavior is:
+- require POST and a Bearer access token (the local/hosted gateway JWT check remains enabled);
+- independently verify the token with Supabase Auth `getUser(token)`;
+- require the current token assurance level to be `aal2`;
+- use a server-only service-role client to call the narrow active-role lookup;
+- return only an authorization result, role name, and assurance level;
+- fail closed on Auth, assurance, role lookup, or configuration errors.
+
+It does not expose case data, assign/revoke roles, approve recovery requests, inspect merchant records, or link an owner.
+
+The disposable local configuration points to this source file and keeps `verify_jwt = true`. The local integration test now also calls the HTTP function endpoint at each state: AAL1 denied, AAL2 without role denied, AAL2 with active role allowed, and the same still-valid session denied immediately after role revocation.
+
+The role lookup SQL was tightened from `SECURITY DEFINER` to `SECURITY INVOKER`. Execution is granted only to `service_role`; that role has explicit schema/table access. This avoids an unnecessary RLS-bypassing definer function and removes the deprecated `auth.role()` check.
+
+**Verification status:** The local Supabase configuration validates and the Node integration test file passes syntax checking. The Deno function has not yet been executed in the Edge Runtime. The updated GitHub Actions run must pass before this implementation is treated as verified. No production migration, deployment, or hosted setting has been changed.
