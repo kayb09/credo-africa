@@ -196,7 +196,7 @@ A separate immutable audit record must capture actor, case, target owner referen
 ## 9. Decisions required before implementation
 
 1. **Recovery authority: APPROVED.** the founder is Credo's sole initial Recovery Officer. No second approver is required at this stage. High-risk cases must be escalated and blocked until stronger independent evidence supports a decision. The Recovery Officer cannot approve their own recovery request. Role assignment must be enforced server-side and does not arise from this approval alone.
-2. **Evidence standard ? PROPOSED, NOT APPROVED:** see [existing-merchant-recovery-evidence-standard.md](./existing-merchant-recovery-evidence-standard.md). Founder approval is required before implementation.
+2. **Evidence standard ? APPROVED POLICY BASELINE:** see [existing-merchant-recovery-evidence-standard.md](./existing-merchant-recovery-evidence-standard.md). Approval is for the evidence policy only; technical implementation remains gated by the unresolved review channel, retention, appeal, and server-managed role controls.
 3. **No-match intake:** which non-document fields may be collected to identify a historical profile without revealing candidate records?
 4. **Review channel:** what trusted server-side operator interface or backend will perform decisions? The removed browser PIN cannot be reused.
 5. **Retention:** how long are pending, rejected, expired, and completed recovery cases and their audit records retained?

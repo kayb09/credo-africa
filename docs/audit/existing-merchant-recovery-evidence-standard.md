@@ -1,6 +1,6 @@
 # Existing merchant recovery — proposed evidence standard
 
-**Status:** Proposal for founder approval only. This policy is not approved, implemented, or a basis for linking any merchant account. It does not authorize identity-document collection, production changes, or recovery RPCs.
+**Status:** APPROVED POLICY BASELINE. The founder approved this evidence standard on 17 December 2026. Approval establishes the policy baseline only; it does not implement recovery functionality, authorize identity-document collection, production changes, or recovery RPCs.
 
 ## 1. Purpose
 
@@ -68,10 +68,12 @@ Do not record OTP values, passwords, access tokens, unnecessary identity details
 
 A pending or escalated case must never be treated as approved by timeout, retry, or silence.
 
-## 7. Questions requiring founder approval
+## 7. Founder approval record
 
-1. Do you approve the evidence classes and minimum combinations in the decision matrix?
-2. For a changed, recycled, shared, or inaccessible phone, do you accept that recovery must remain blocked if two genuinely independent business corroborators cannot be verified?
-3. Should Credo initially limit corroborators to suppliers, market associations, and institutions, adding field representatives only after a documented verification procedure exists?
+On 17 December 2026, the founder explicitly approved:
 
-Until these questions are approved, the evidence standard remains a proposal and no recovery approval or linking code should be implemented.
+1. The evidence classes and minimum combinations in the decision matrix.
+2. The requirement that changed, recycled, shared, or inaccessible-phone cases remain blocked unless two genuinely independent business corroborators can be verified, subject to the specific alternatives in the matrix for a previously established channel.
+3. The initial corroborator categories: suppliers, market associations, and institutions. Field representatives are excluded until a documented verification procedure is separately approved.
+
+This approval authorizes the approved policy to guide subsequent engineering design and tests. It does not authorize production changes, identity-document collection, live recovery, or deployment. The review channel, retention period, appeal process, and technical server-managed Recovery Officer assignment remain unresolved.
