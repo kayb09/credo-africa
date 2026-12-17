@@ -861,8 +861,8 @@ test("Recovery Officer decisions enforce the evidence matrix, attestations, audi
     const token = verified.data.access_token;
 
     const approvalCase = await makeCase("phone_changed", "changed", "Decision Approval Test");
-    const rejectionCase = await makeCase("phone_lost", "lost", "Decision Rejection Test");
-    const selfCase = await makeCase("phone_changed", "changed", "Officer Own Recovery Case", officerId);
+    let rejectionCase;
+    let selfCase;
 
     const noRole = await invokeDecision(token, {
       case_reference: approvalCase, decision: "approved", reason_code: "evidence_standard_met", ...attestations,
@@ -913,6 +913,9 @@ test("Recovery Officer decisions enforce the evidence matrix, attestations, audi
     assert.equal(decisionRows.rows[0].decision, "approved");
     assert.equal(decisionRows.rows[0].supporting_b_sources, 2);
     assert.equal(decisionRows.rows[0].has_predating_b_source, true);
+
+    rejectionCase = await makeCase("phone_lost", "lost", "Decision Rejection Test");
+    selfCase = await makeCase("phone_changed", "changed", "Officer Own Recovery Case", officerId);
 
     const auditRows = await db.query(`
       select count(*)::int as count from credo_private.recovery_audit_events
