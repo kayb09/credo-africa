@@ -17,9 +17,9 @@ to browser code. Session persistence and callback detection are enabled.
 The UI in `index.html` gates the merchant portal and onboarding on a Supabase
 Auth session. It supports registration and sign-in for the approved methods,
 generic error responses, password recovery, and a single-flight submission
-guard. OTP delivery, email delivery, confirmation, and Google OAuth depend on
-provider settings that have not been selected or configured here. No real
-messages were sent.
+guard. Production OTP/email delivery and Google OAuth still depend on provider
+settings that have not been selected or configured. The integration suite uses
+local Mailpit and a fixed synthetic phone OTP; no external messages were sent.
 
 ## Owner association and creation
 
@@ -79,6 +79,7 @@ The GitHub Actions workflow completed successfully on 17 December 2026:
 - Merchant Auth client unit tests: 11 passed, 0 failed.
 - Isolated PostgreSQL 17 merchant identity suite: 36 passed, 0 failed.
 - Overall workflow job: completed successfully.
+- Latest security-suite rerun after the Auth integration addition: [50047374738](https://github.com/kayb09/credo-africa/actions/runs/50047374738), commit `29ed37d8c9aa1cb10779ee69f0250145f4c62092`; all jobs passed.
 
 The identity suite ran against a disposable PostgreSQL 17 container in the
 GitHub Actions runner. It exercised anonymous denial, authenticated owner and
@@ -88,6 +89,34 @@ verified-phone synchronization, atomic rollback, and cross-owner RLS behavior.
 The security suite and identity suite did not connect to hosted Supabase or
 production data.
 
+### Real Supabase Auth integration verification
+
+A separate workflow now runs a disposable local Supabase stack with synthetic
+accounts and no Credo application migrations:
+
+- Auth workflow run: [50047374847](https://github.com/kayb09/credo-africa/actions/runs/50047374847)
+- Commit: `29ed37d8c9aa1cb10779ee69f0250145f4c62092`
+- Supabase CLI configuration validation: passed with CLI 3.6.0 and no warnings.
+- Local Supabase stack startup and shutdown: passed.
+- Real GoTrue email/password registration and confirmation: passed.
+- Password sign-in and session restoration in a new client: passed.
+- Email magic-link sign-in: passed.
+- Password recovery, password update, and sign-in with the new password: passed.
+- Phone OTP verification using a fixed local test code: passed.
+- Integration tests: 2 passed, 0 failed.
+
+The local stack used Mailpit to capture email and a fixed synthetic phone OTP.
+No external email or SMS provider was called. The stack was stopped after the
+run. This verifies the Auth service and Supabase client SDK, not Credo's custom
+owner/business RPCs or the browser UI; those remain covered only by the separate
+SQL regression tests and client unit tests at this stage.
+
+Google OAuth initiation and callback against Google's real provider are not
+covered by this integration run because no Google OAuth client credentials
+were supplied or configured. The helper's request construction remains covered
+by the mocked Auth client unit test. Real Google OAuth requires a separately
+approved non-production provider setup.
+
 ### Local checks and remaining verification
 
 Previously completed local checks include:
@@ -95,27 +124,29 @@ Previously completed local checks include:
 - `node --test tests/identity/auth-client.test.js` — 11 tests passed.
 - `node --test tests/security/whatsapp-security.test.mjs` — 6 tests passed.
 - Static shell syntax check for `tests/identity/run.sh` — passed.
-- `git diff --check` — passed before the final fixture correction.
+- `node --check tests/identity/auth-integration.test.js` — passed.
+- Supabase local Auth configuration validation — passed with no warnings.
+- `git diff --check` — passed for the integration test changes.
 
-The Auth client tests use mocked Supabase methods. The PostgreSQL CI tests
-validate the SQL against a synthetic Auth schema, not a running Supabase Auth
-service. They do not verify actual OTP delivery, email confirmation, Google
-OAuth callbacks, browser session persistence, or password recovery against
-Supabase Auth. Those paths still require a local or separately authorized
-non-production Supabase Auth stack with synthetic accounts. External SMS and
-Google OAuth delivery/callbacks require separately approved provider
-configuration and must not use production credentials for test setup.
+The Auth client tests continue to use mocked Supabase methods; the separate
+local Auth integration run now verifies the email and phone flows listed above
+against a running GoTrue service. The PostgreSQL CI tests still validate
+Credo's custom SQL against a synthetic Auth schema rather than applying the
+Credo migrations to the local Supabase stack. Browser-level UI checks, Google
+OAuth provider callbacks, reviewed existing-owner recovery, OTP abuse controls,
+and provider-specific production settings remain open.
 
-The current Windows workstation has no Docker runtime, so the database suites
-were executed in GitHub Actions rather than locally. No hosted Supabase
+The current Windows workstation has no Docker runtime, so the disposable
+Supabase and PostgreSQL suites execute in GitHub Actions. No hosted Supabase
 service, production database, provider configuration, or application
 deployment was accessed or changed.
 
 ### Acceptance status
 
 The implementation is committed on the feature branch and its isolated
-PostgreSQL/security CI gates pass. It is **not yet accepted as complete Stage
-2**. Remaining gates include real Supabase Auth integration tests, browser
-flow checks, a reviewed existing-owner recovery process, provider and abuse
-control decisions, and the later administrator and privacy/consent controls.
-No production migration or deployment is authorized by this verification.
+PostgreSQL/security and local Supabase Auth CI gates pass. It is **not yet
+accepted as complete Stage 2**. Remaining gates include browser flow checks, a
+reviewed existing-owner recovery process, real Google OAuth provider callback
+verification, OTP abuse controls, provider decisions, and the later
+administrator and privacy/consent controls. No production migration or
+deployment is authorized by this verification.
