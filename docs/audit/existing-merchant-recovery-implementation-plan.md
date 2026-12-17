@@ -77,3 +77,19 @@ Before implementing the recovery case schema or endpoints, approve:
 7. A complete local test plan for RLS/private schema isolation, forged/stale tokens, role revocation, self-claim denial, evidence policy enforcement, concurrency, and audit atomicity.
 
 Production configuration, hosted migrations, deployment, and real merchant linking require separate explicit authorization after local tests and review.
+
+
+## 7. Founder decision — architecture approved
+
+**Decision:** APPROVED by the founder on 17 December 2026.
+
+The founder approves the review-channel architecture in this document as the direction for Credo's existing-merchant recovery system:
+
+- private authenticated Recovery Officer screen inside Credo;
+- dedicated Supabase Edge Function as the trusted review boundary;
+- JWT validation and fresh server-side Recovery Officer role checks on every privileged request;
+- private case, evidence-metadata, role-assignment, and audit records;
+- narrow transactional owner-link operation with row locking and atomic audit;
+- no browser PIN/localStorage authority, no direct browser access to privileged linking, and no automatic linking by phone match.
+
+This approves the architecture direction only. It does not approve implementation, schema changes, Edge Function creation or deployment, hosted configuration, staging or production access, live recovery, or merchant linking. The remaining release gates in section 6 must be resolved before recovery case implementation begins. Each hosted or production action continues to require separate explicit authorization.
