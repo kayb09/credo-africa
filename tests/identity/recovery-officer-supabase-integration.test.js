@@ -780,3 +780,189 @@ test("Recovery Officer evidence capture and private notes enforce evidence class
     await db.end();
   }
 });
+
+test("Recovery Officer decisions enforce the evidence matrix, attestations, audit trail and no-link approval boundary", async () => {
+  const decisionUrl = process.env.RECOVERY_OFFICER_DECISION_URL;
+  assert.ok(decisionUrl, "RECOVERY_OFFICER_DECISION_URL must point to disposable local Supabase");
+  const db = new Client({ connectionString: DB_URL });
+  await db.connect();
+  const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const officerEmail = `credo-decision-officer-${randomUUID()}@example.test`;
+  const claimantEmail = `credo-decision-claimant-${randomUUID()}@example.test`;
+  const password = `Credo-Decision-${randomUUID()}!Aa1`;
+  let officerId;
+  let claimantId;
+  let assignmentId;
+  const caseIds = [];
+
+  async function invokeDecision(token, body) {
+    const response = await fetch(decisionUrl, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, apikey: SUPABASE_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return { status: response.status, body: await response.json() };
+  }
+  const attestations = {
+    no_conflicts: true,
+    no_multiple_claimants: true,
+    no_fraud_signal: true,
+    legal_authority_clear: true,
+    sources_independently_verified: true,
+  };
+  async function makeCase(category, phoneStatus, name, ownerId = claimantId) {
+    const result = await db.query(`
+      insert into credo_private.recovery_cases
+        (claimant_user_id, idempotency_key, request_category, previous_business_name,
+         general_trading_area, business_category, profile_use_period, historic_phone_status)
+      values ($1, $2, $3, $4, 'Diepkloof', 'retail', '2025-2026', $5)
+      returning id
+    `, [ownerId, randomUUID(), category, name, phoneStatus]);
+    caseIds.push(result.rows[0].id);
+    return result.rows[0].id;
+  }
+  async function addB(caseId, group, predates, sourceLabel) {
+    await db.query(`
+      insert into credo_private.recovery_evidence_items
+        (case_id, evidence_class, source_category, verification_method, verified_at,
+         outcome, independence_group, created_by, source_identity_label,
+         source_relationship_category, contact_origin, relationship_predates_request)
+      values ($1, 'B', 'supplier', 'Independently sourced business contact verified directly',
+              now(), 'supports', $2, $3, $4, 'supplier', 'independently_sourced', $5)
+    `, [caseId, group, officerId, sourceLabel, predates]);
+  }
+
+  try {
+    const officer = await admin.auth.admin.createUser({ email: officerEmail, password, email_confirm: true });
+    assert.ifError(officer.error);
+    officerId = officer.data.user.id;
+    const claimant = await admin.auth.admin.createUser({ email: claimantEmail, password, email_confirm: true });
+    assert.ifError(claimant.error);
+    claimantId = claimant.data.user.id;
+    const officerClient = createPublicClient();
+    const login = await officerClient.auth.signInWithPassword({ email: officerEmail, password });
+    assert.ifError(login.error);
+    const aal1 = await invokeDecision(login.data.session.access_token, {
+      case_reference: randomUUID(), decision: "approved", reason_code: "evidence_standard_met", ...attestations,
+    });
+    assert.equal(aal1.status, 403);
+    assert.equal(aal1.body.error, "mfa_required");
+
+    const enrolled = await officerClient.auth.mfa.enroll({ factorType: "totp", friendlyName: "Credo decision test" });
+    assert.ifError(enrolled.error);
+    const challenge = await officerClient.auth.mfa.challenge({ factorId: enrolled.data.id });
+    assert.ifError(challenge.error);
+    const verified = await officerClient.auth.mfa.verify({
+      factorId: enrolled.data.id, challengeId: challenge.data.id, code: totp(enrolled.data.totp.secret),
+    });
+    assert.ifError(verified.error);
+    const token = verified.data.access_token;
+
+    const approvalCase = await makeCase("phone_changed", "changed", "Decision Approval Test");
+    const rejectionCase = await makeCase("phone_lost", "lost", "Decision Rejection Test");
+    const selfCase = await makeCase("phone_changed", "changed", "Officer Own Recovery Case", officerId);
+
+    const noRole = await invokeDecision(token, {
+      case_reference: approvalCase, decision: "approved", reason_code: "evidence_standard_met", ...attestations,
+    });
+    assert.equal(noRole.status, 403);
+    assert.equal(noRole.body.error, "recovery_officer_required");
+
+    const assignment = await db.query(`
+      insert into credo_private.recovery_officer_assignments (user_id, role, status)
+      values ($1, 'recovery_officer', 'active') returning id
+    `, [officerId]);
+    assignmentId = assignment.rows[0].id;
+
+    await addB(approvalCase, "independent-supplier-A", true, "Supplier A");
+    await addB(approvalCase, "independent-association-B", false, "Supplier A");
+    const duplicateIdentity = await invokeDecision(token, {
+      case_reference: approvalCase, decision: "approved", reason_code: "evidence_standard_met", ...attestations,
+    });
+    assert.equal(duplicateIdentity.status, 409);
+    assert.equal(duplicateIdentity.body.error, "evidence_standard_not_met");
+    const insufficient = await invokeDecision(token, {
+      case_reference: approvalCase, decision: "approved", reason_code: "evidence_standard_met", ...attestations,
+    });
+    assert.equal(insufficient.status, 409);
+    assert.equal(insufficient.body.error, "evidence_standard_not_met");
+
+    await addB(approvalCase, "independent-association-B", false, "Association B");
+    const incompleteAttestation = await invokeDecision(token, {
+      case_reference: approvalCase, decision: "approved", reason_code: "evidence_standard_met",
+      ...attestations, no_conflicts: false,
+    });
+    assert.equal(incompleteAttestation.status, 409);
+    assert.equal(incompleteAttestation.body.error, "approval_attestations_incomplete");
+
+    const approved = await invokeDecision(token, {
+      case_reference: approvalCase, decision: "approved", reason_code: "evidence_standard_met", ...attestations,
+    });
+    assert.equal(approved.status, 200);
+    assert.equal(approved.body.status, "approved");
+    assert.equal(approved.body.owner_linked, false);
+    assert.equal(Object.hasOwn(approved.body, "candidate_owner_id"), false);
+
+    const decisionRows = await db.query(`
+      select decision, supporting_b_sources, has_predating_b_source
+      from credo_private.recovery_decision_assessments where case_id=$1
+    `, [approvalCase]);
+    assert.equal(decisionRows.rows.length, 1);
+    assert.equal(decisionRows.rows[0].decision, "approved");
+    assert.equal(decisionRows.rows[0].supporting_b_sources, 2);
+    assert.equal(decisionRows.rows[0].has_predating_b_source, true);
+
+    const auditRows = await db.query(`
+      select count(*)::int as count from credo_private.recovery_audit_events
+      where case_id=$1 and event_type='decision_recorded' and actor_user_id=$2
+    `, [approvalCase, officerId]);
+    assert.equal(auditRows.rows[0].count, 1);
+
+    const rejected = await invokeDecision(token, {
+      case_reference: rejectionCase, decision: "rejected",
+      reason_code: "insufficient_evidence",
+      no_conflicts: true, no_multiple_claimants: true, no_fraud_signal: true,
+      legal_authority_clear: true, sources_independently_verified: true,
+    });
+    assert.equal(rejected.status, 200);
+    assert.equal(rejected.body.status, "rejected");
+    const rejectionClock = await db.query(`
+      select status, rejected_at, appeal_deadline,
+             abs(extract(epoch from (appeal_deadline - rejected_at)) - 2592000) < 1 as thirty_days
+      from credo_private.recovery_cases where id=$1
+    `, [rejectionCase]);
+    assert.equal(rejectionClock.rows[0].status, "rejected");
+    assert.equal(rejectionClock.rows[0].thirty_days, true);
+
+    const selfDecision = await invokeDecision(token, {
+      case_reference: selfCase, decision: "rejected", reason_code: "insufficient_evidence",
+      no_conflicts: true, no_multiple_claimants: true, no_fraud_signal: true,
+      legal_authority_clear: true, sources_independently_verified: true,
+    });
+    assert.equal(selfDecision.status, 403);
+    assert.equal(selfDecision.body.error, "self_review_blocked");
+
+    await db.query("update credo_private.recovery_officer_assignments set status='revoked', revoked_at=now() where id=$1", [assignmentId]);
+    const revoked = await invokeDecision(token, {
+      case_reference: selfCase, decision: "rejected", reason_code: "insufficient_evidence",
+      no_conflicts: true, no_multiple_claimants: true, no_fraud_signal: true,
+      legal_authority_clear: true, sources_independently_verified: true,
+    });
+    assert.equal(revoked.status, 403);
+    assert.equal(revoked.body.error, "recovery_officer_required");
+  } finally {
+    if (assignmentId) await db.query("delete from credo_private.recovery_officer_assignments where id=$1", [assignmentId]);
+    for (const id of caseIds) {
+      await db.query("delete from credo_private.recovery_audit_events where case_id=$1", [id]);
+      await db.query("delete from credo_private.recovery_decision_assessments where case_id=$1", [id]);
+      await db.query("delete from credo_private.recovery_evidence_items where case_id=$1", [id]);
+      await db.query("delete from credo_private.recovery_officer_notes where case_id=$1", [id]);
+      await db.query("delete from credo_private.recovery_cases where id=$1", [id]);
+    }
+    if (officerId) await admin.auth.admin.deleteUser(officerId);
+    if (claimantId) await admin.auth.admin.deleteUser(claimantId);
+    await db.end();
+  }
+});
