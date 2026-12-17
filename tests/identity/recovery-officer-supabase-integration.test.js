@@ -628,7 +628,6 @@ test("Recovery Officer evidence capture and private notes enforce evidence class
   const password = `Credo-Evidence-${randomUUID()}!Aa1`;
   let officerId;
   let claimantId;
-  let rejectionClaimantId;
   let caseId;
   let selfCaseId;
   let assignmentId;
@@ -653,9 +652,6 @@ test("Recovery Officer evidence capture and private notes enforce evidence class
     const claimant = await admin.auth.admin.createUser({ email: claimantEmail, password, email_confirm: true });
     assert.ifError(claimant.error);
     claimantId = claimant.data.user.id;
-    const rejectionClaimant = await admin.auth.admin.createUser({ email: rejectionClaimantEmail, password, email_confirm: true });
-    assert.ifError(rejectionClaimant.error);
-    rejectionClaimantId = rejectionClaimant.data.user.id;
 
     const officerClient = createPublicClient();
     const login = await officerClient.auth.signInWithPassword({ email: officerEmail, password });
@@ -781,7 +777,6 @@ test("Recovery Officer evidence capture and private notes enforce evidence class
     }
     if (officerId) await admin.auth.admin.deleteUser(officerId);
     if (claimantId) await admin.auth.admin.deleteUser(claimantId);
-    if (rejectionClaimantId) await admin.auth.admin.deleteUser(rejectionClaimantId);
     await db.end();
   }
 });
