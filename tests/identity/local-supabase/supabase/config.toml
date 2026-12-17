@@ -51,3 +51,10 @@ auth_token = "local-test-placeholder"
 
 [auth.sms.test_otp]
 27123456789 = "123456"
+
+[auth.mfa]
+max_enrolled_factors = 10
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
