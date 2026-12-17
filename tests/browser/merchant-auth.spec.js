@@ -68,6 +68,7 @@ test("merchant can register with email, confirm it and establish a browser sessi
 
 test("merchant can request and verify a phone OTP through the real local Auth service", async ({ page }) => {
   await openAuth(page);
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
   await page.getByLabel("Phone number in international format").fill("+27123456789");
   await page.getByRole("button", { name: "Send SMS code" }).click();
   await expect(page.getByRole("status")).toContainText("SMS has been requested");
