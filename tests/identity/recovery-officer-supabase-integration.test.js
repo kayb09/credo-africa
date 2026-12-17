@@ -612,3 +612,171 @@ test("Recovery Officer case detail requires MFA and active role and returns only
     await db.end();
   }
 });
+
+test("Recovery Officer evidence capture and private notes enforce evidence classes, MFA, active role and self-review protection", async () => {
+  const evidenceUrl = process.env.RECOVERY_OFFICER_EVIDENCE_URL;
+  const notesUrl = process.env.RECOVERY_OFFICER_NOTES_URL;
+  assert.ok(evidenceUrl, "RECOVERY_OFFICER_EVIDENCE_URL must point to disposable local Supabase");
+  assert.ok(notesUrl, "RECOVERY_OFFICER_NOTES_URL must point to disposable local Supabase");
+  const db = new Client({ connectionString: DB_URL });
+  await db.connect();
+  const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const officerEmail = `credo-evidence-officer-${randomUUID()}@example.test`;
+  const claimantEmail = `credo-evidence-claimant-${randomUUID()}@example.test`;
+  const password = `Credo-Evidence-${randomUUID()}!Aa1`;
+  let officerId;
+  let claimantId;
+  let caseId;
+  let selfCaseId;
+  let assignmentId;
+
+  async function invoke(url, token, body) {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+        apikey: SUPABASE_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+    return { status: response.status, body: await response.json() };
+  }
+
+  try {
+    const officer = await admin.auth.admin.createUser({ email: officerEmail, password, email_confirm: true });
+    assert.ifError(officer.error);
+    officerId = officer.data.user.id;
+    const claimant = await admin.auth.admin.createUser({ email: claimantEmail, password, email_confirm: true });
+    assert.ifError(claimant.error);
+    claimantId = claimant.data.user.id;
+
+    const officerClient = createPublicClient();
+    const login = await officerClient.auth.signInWithPassword({ email: officerEmail, password });
+    assert.ifError(login.error);
+    const aal1Token = login.data.session.access_token;
+
+    const createdCase = await db.query(`
+      insert into credo_private.recovery_cases
+        (claimant_user_id, idempotency_key, request_category, previous_business_name,
+         general_trading_area, business_category, profile_use_period, historic_phone_status)
+      values ($1, $2, 'phone_lost', 'Evidence Test Business', 'Diepkloof', 'retail', '2025', 'lost')
+      returning id
+    `, [claimantId, randomUUID()]);
+    caseId = createdCase.rows[0].id;
+    const selfCase = await db.query(`
+      insert into credo_private.recovery_cases
+        (claimant_user_id, idempotency_key, request_category, previous_business_name,
+         general_trading_area, business_category, profile_use_period, historic_phone_status)
+      values ($1, $2, 'no_match', 'Officer Own Case', 'Diepkloof', 'retail', '2025', 'unknown')
+      returning id
+    `, [officerId, randomUUID()]);
+    selfCaseId = selfCase.rows[0].id;
+
+    const baseEvidence = {
+      case_reference: caseId,
+      evidence_class: "B",
+      source_category: "supplier",
+      source_identity_label: "Independent supplier contact A",
+      source_relationship_category: "supplier",
+      contact_origin: "independently_sourced",
+      relationship_predates_request: true,
+      verification_method: "Contacted using independently sourced supplier business contact details",
+      verified_at: new Date().toISOString(),
+      outcome: "supports",
+      independence_group: "supplier-network-A",
+      limitation_note: "Confirmation is limited to ongoing supplier relationship",
+    };
+
+    const noMfa = await invoke(evidenceUrl, aal1Token, baseEvidence);
+    assert.equal(noMfa.status, 403);
+    assert.equal(noMfa.body.error, "mfa_required");
+
+    const enrolled = await officerClient.auth.mfa.enroll({ factorType: "totp", friendlyName: "Credo evidence test" });
+    assert.ifError(enrolled.error);
+    const challenge = await officerClient.auth.mfa.challenge({ factorId: enrolled.data.id });
+    assert.ifError(challenge.error);
+    const verified = await officerClient.auth.mfa.verify({
+      factorId: enrolled.data.id,
+      challengeId: challenge.data.id,
+      code: totp(enrolled.data.totp.secret),
+    });
+    assert.ifError(verified.error);
+    const token = verified.data.access_token;
+
+    const noRole = await invoke(evidenceUrl, token, baseEvidence);
+    assert.equal(noRole.status, 403);
+    assert.equal(noRole.body.error, "recovery_officer_required");
+
+    const assignment = await db.query(`
+      insert into credo_private.recovery_officer_assignments (user_id, role, status)
+      values ($1, 'recovery_officer', 'active') returning id
+    `, [officerId]);
+    assignmentId = assignment.rows[0].id;
+
+    const invalidClass = await invoke(evidenceUrl, token, {
+      ...baseEvidence,
+      contact_origin: "historical_record",
+    });
+    assert.equal(invalidClass.status, 400);
+    assert.equal(invalidClass.body.error, "invalid_evidence");
+
+    const recorded = await invoke(evidenceUrl, token, baseEvidence);
+    assert.equal(recorded.status, 201);
+    assert.ok(recorded.body.evidence_reference);
+
+    const audit = await db.query(`
+      select count(*)::int as count
+      from credo_private.recovery_audit_events
+      where case_id=$1 and actor_user_id=$2 and event_type='evidence_recorded'
+    `, [caseId, officerId]);
+    assert.equal(audit.rows[0].count, 1);
+
+    const selfEvidence = await invoke(evidenceUrl, token, { ...baseEvidence, case_reference: selfCaseId });
+    assert.equal(selfEvidence.status, 403);
+    assert.equal(selfEvidence.body.error, "self_review_blocked");
+
+    const note = await invoke(notesUrl, token, {
+      action: "add",
+      case_reference: caseId,
+      note_text: "Supplier confirmation received; independent relationship predates the recovery request.",
+    });
+    assert.equal(note.status, 201);
+    assert.ok(note.body.note_reference);
+
+    const listed = await invoke(notesUrl, token, { action: "list", case_reference: caseId });
+    assert.equal(listed.status, 200);
+    assert.equal(listed.body.notes.length, 1);
+    assert.equal(listed.body.notes[0].note_text, "Supplier confirmation received; independent relationship predates the recovery request.");
+
+    const selfNote = await invoke(notesUrl, token, {
+      action: "add", case_reference: selfCaseId, note_text: "Self review should be blocked.",
+    });
+    assert.equal(selfNote.status, 403);
+    assert.equal(selfNote.body.error, "self_review_blocked");
+
+    const detail = await invoke(process.env.RECOVERY_OFFICER_DETAIL_URL, token, { case_reference: caseId });
+    assert.equal(detail.status, 200);
+    assert.equal(Object.hasOwn(detail.body.case, "internal_notes"), false);
+
+    await db.query("update credo_private.recovery_officer_assignments set status='revoked', revoked_at=now() where id=$1", [assignmentId]);
+    const revokedNotes = await invoke(notesUrl, token, { action: "list", case_reference: caseId });
+    assert.equal(revokedNotes.status, 403);
+    assert.equal(revokedNotes.body.error, "recovery_officer_required");
+  } finally {
+    if (assignmentId) await db.query("delete from credo_private.recovery_officer_assignments where id=$1", [assignmentId]);
+    for (const id of [caseId, selfCaseId]) {
+      if (id) {
+        await db.query("delete from credo_private.recovery_audit_events where case_id=$1", [id]);
+        await db.query("delete from credo_private.recovery_evidence_items where case_id=$1", [id]);
+        await db.query("delete from credo_private.recovery_officer_notes where case_id=$1", [id]);
+        await db.query("delete from credo_private.recovery_cases where id=$1", [id]);
+      }
+    }
+    if (officerId) await admin.auth.admin.deleteUser(officerId);
+    if (claimantId) await admin.auth.admin.deleteUser(claimantId);
+    await db.end();
+  }
+});
