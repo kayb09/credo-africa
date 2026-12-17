@@ -72,6 +72,7 @@ test("local Supabase Auth + verified TOTP + private role store enforce Recovery 
   const email = `credo-recovery-officer-${randomUUID()}@example.test`;
   const password = `Credo-Local-MFA-${randomUUID()}!Aa1`;
   let userId;
+  let reviewerUserId;
   let assignmentId;
 
   try {
