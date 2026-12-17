@@ -176,9 +176,12 @@ deployment was accessed or changed.
 The implementation is committed on the feature branch. Isolated
 PostgreSQL/security, real local Supabase Auth integration, and browser-level
 email and phone registration gates pass. It is **not yet accepted as complete
-Stage 2**. The next blocker is a reviewed existing-merchant recovery process:
-recovery authority, evidence standard, review channel, retention, and appeal
-rules must be approved before a secure linking path can be implemented.
+Stage 2**. The recovery authority arrangement has now been approved: the founder is
+the initial Recovery Officer, and high-risk cases require a second independent
+approver. The second approver remains unnamed, and secure server-managed role
+assignment is not yet implemented. Evidence standards, review channel,
+retention, and appeal rules must still be approved before a secure linking
+path can be implemented.
 Real Google OAuth provider callback verification, OTP abuse controls,
 provider decisions, and the later administrator and privacy/consent controls
 also remain open. No production migration or deployment is authorized by this

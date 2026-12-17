@@ -1,6 +1,12 @@
 # Existing merchant account recovery and owner linking
 
-**Status:** Engineering design in progress. No recovery request, approval, or owner-linking code is authorized by this document. No hosted system was accessed or changed.
+**Status:** Engineering design in progress. Recovery authority decision approved by the founder on 17 December 2026. This approves the role arrangement only; no recovery request, approval, or owner-linking code is implemented or authorized by this document. No hosted system was accessed or changed.
+
+**Approved authority arrangement:**
+- The founder is approved as Credo's initial Recovery Officer, subject to a secure individual Auth identity and server-managed role assignment being implemented and verified.
+- High-risk recovery cases require a second independent approver. The second approver must not be the claimant or the first reviewer.
+- The second approver's identity and the operational process for assigning/revoking both roles remain to be confirmed.
+- This founder approval does not itself grant access or create an administrator account.
 
 ## 1. Objective
 
@@ -186,16 +192,16 @@ A separate immutable audit record must capture actor, case, target owner referen
 
 ## 9. Decisions required before implementation
 
-1. **Recovery authority:** who is the initial named Recovery Officer, and who is the independent backup/second approver?
+1. **Recovery authority — APPROVED:** the founder is Credo's initial Recovery Officer. High-risk cases require a second independent approver. The second approver is not yet named. Role assignment must be enforced server-side and does not arise from this approval alone.
 2. **Evidence standard:** which evidence combinations are accepted for normal, changed-phone, shared-phone, and inaccessible-phone cases?
 3. **No-match intake:** which non-document fields may be collected to identify a historical profile without revealing candidate records?
 4. **Review channel:** what trusted server-side operator interface or backend will perform decisions? The removed browser PIN cannot be reused.
 5. **Retention:** how long are pending, rejected, expired, and completed recovery cases and their audit records retained?
 6. **Appeal:** how may a merchant challenge a rejected decision?
 
-### Recommended starting position
+### Approved starting position
 
-Use a designated Recovery Officer role separate from ordinary support access. Require two-person approval for changed/recycled/shared phone cases and any conflicting evidence. The founder may be the initial Recovery Officer only after explicitly confirming that role; the system must still enforce the role server-side and record every decision. Keep identity-document collection out of this milestone.
+Use a designated Recovery Officer role separate from ordinary support access. The founder is approved as the initial role holder, subject to individual Auth identity verification and secure server-managed role assignment. Require two-person approval for changed/recycled/shared phone cases, conflicting evidence, multiple candidate records, and any case where the first reviewer cannot confidently establish continuity. Keep identity-document collection out of this milestone.
 
 ## 10. Release boundary
 
