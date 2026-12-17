@@ -3,9 +3,10 @@
 **Status:** Engineering design in progress. Recovery authority decision approved by the founder on 17 December 2026. This approves the role arrangement only; no recovery request, approval, or owner-linking code is implemented or authorized by this document. No hosted system was accessed or changed.
 
 **Approved authority arrangement:**
-- The founder is approved as Credo's initial Recovery Officer, subject to a secure individual Auth identity and server-managed role assignment being implemented and verified.
-- High-risk recovery cases require a second independent approver. The second approver must not be the claimant or the first reviewer.
-- The second approver's identity and the operational process for assigning/revoking both roles remain to be confirmed.
+- The founder is approved as Credo's sole initial Recovery Officer, subject to a secure individual Auth identity and server-managed role assignment being implemented and verified.
+- No second approver is required at this stage.
+- High-risk cases must be escalated and remain blocked from linking until stronger independent evidence is established. If evidence remains insufficient, the case stays blocked or is rejected.
+- The Recovery Officer must not approve their own recovery request. A founder-claimant case remains blocked until a separately approved governance process exists.
 - This founder approval does not itself grant access or create an administrator account.
 
 ## 1. Objective
@@ -92,10 +93,11 @@ Identity documents and selfies are not an immediate fallback. Their collection r
 ### D. Review and decision
 
 - A reviewer sees only the minimum candidate data needed for the case.
-- A reviewer cannot approve their own recovery request.
-- A second reviewer is required for high-risk cases, including changed/recycled phone numbers, conflicting evidence, multiple candidate records, or a previously linked Auth identity.
-- The approval service checks the reviewer's current server-managed role at the trusted backend boundary for every decision.
-- The reviewer records decision, reason, evidence references, timestamp, and any second approver.
+- The Recovery Officer cannot approve their own recovery request.
+- High-risk cases, including changed/recycled/shared phone numbers, conflicting evidence, multiple candidate records, or uncertain continuity, are escalated and remain blocked from linking until stronger independent evidence is assessed. A second approver is not required at this stage.
+- If available evidence does not meet the approved standard, the case remains blocked, is rejected, or is referred for a future governance process; founder status must not substitute for evidence.
+- The approval service checks the Recovery Officer's current server-managed role at the trusted backend boundary for every decision.
+- The Recovery Officer records decision, reason, evidence references, timestamp, and escalation outcome.
 - Rejections and escalations are also auditable.
 - The claimant receives a neutral outcome and next step without internal notes or other merchants' data.
 
@@ -144,8 +146,8 @@ A future private recovery-case record should contain only:
 - request category and idempotency key;
 - state and state timestamps;
 - evidence references and evidence classification, not raw document content;
-- reviewer Auth user UUID, decision, reason, and decision timestamp;
-- second-reviewer fields where required;
+- Recovery Officer Auth user UUID, decision, reason, and decision timestamp;
+- escalation reason and evidence outcome for high-risk cases;
 - link result and immutable audit correlation ID;
 - expiry and retention metadata.
 
@@ -183,7 +185,8 @@ A separate immutable audit record must capture actor, case, target owner referen
 - A request retry returns the same case and creates no duplicate.
 - Two Auth users cannot claim the same owner concurrently.
 - One Auth user cannot claim two owners concurrently.
-- Two reviewers cannot create conflicting decisions.
+- The Recovery Officer cannot approve their own recovery request.
+- High-risk cases cannot link while escalated or while required independent evidence is missing.
 - A rejected, expired, or escalated case cannot be linked.
 - Successful approval preserves owner UUID, business UUIDs, business foreign keys, and historical phone.
 - Link and audit record commit or roll back atomically.
@@ -192,7 +195,7 @@ A separate immutable audit record must capture actor, case, target owner referen
 
 ## 9. Decisions required before implementation
 
-1. **Recovery authority — APPROVED:** the founder is Credo's initial Recovery Officer. High-risk cases require a second independent approver. The second approver is not yet named. Role assignment must be enforced server-side and does not arise from this approval alone.
+1. **Recovery authority: APPROVED.** the founder is Credo's sole initial Recovery Officer. No second approver is required at this stage. High-risk cases must be escalated and blocked until stronger independent evidence supports a decision. The Recovery Officer cannot approve their own recovery request. Role assignment must be enforced server-side and does not arise from this approval alone.
 2. **Evidence standard:** which evidence combinations are accepted for normal, changed-phone, shared-phone, and inaccessible-phone cases?
 3. **No-match intake:** which non-document fields may be collected to identify a historical profile without revealing candidate records?
 4. **Review channel:** what trusted server-side operator interface or backend will perform decisions? The removed browser PIN cannot be reused.
@@ -201,7 +204,7 @@ A separate immutable audit record must capture actor, case, target owner referen
 
 ### Approved starting position
 
-Use a designated Recovery Officer role separate from ordinary support access. The founder is approved as the initial role holder, subject to individual Auth identity verification and secure server-managed role assignment. Require two-person approval for changed/recycled/shared phone cases, conflicting evidence, multiple candidate records, and any case where the first reviewer cannot confidently establish continuity. Keep identity-document collection out of this milestone.
+Use a designated Recovery Officer role separate from ordinary support access. The founder is approved as the sole initial role holder, subject to individual Auth identity verification and secure server-managed role assignment. No second approver is required at this stage. Changed/recycled/shared phone cases, conflicting evidence, multiple candidate records, and any case where continuity is uncertain must be escalated and blocked from linking until stronger independent evidence is established. If evidence remains insufficient, do not link. The Recovery Officer cannot approve their own recovery request. Keep identity-document collection out of this milestone.
 
 ## 10. Release boundary
 

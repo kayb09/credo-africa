@@ -177,11 +177,12 @@ The implementation is committed on the feature branch. Isolated
 PostgreSQL/security, real local Supabase Auth integration, and browser-level
 email and phone registration gates pass. It is **not yet accepted as complete
 Stage 2**. The recovery authority arrangement has now been approved: the founder is
-the initial Recovery Officer, and high-risk cases require a second independent
-approver. The second approver remains unnamed, and secure server-managed role
-assignment is not yet implemented. Evidence standards, review channel,
-retention, and appeal rules must still be approved before a secure linking
-path can be implemented.
+the sole initial Recovery Officer; no second approver is required at this stage.
+High-risk cases must be escalated and remain blocked from linking until stronger
+independent evidence supports a decision. The Recovery Officer cannot approve
+their own recovery request. Secure server-managed role assignment is not yet
+implemented. Evidence standards, review channel, retention, and appeal rules
+must still be approved before a secure linking path can be implemented.
 Real Google OAuth provider callback verification, OTP abuse controls,
 provider decisions, and the later administrator and privacy/consent controls
 also remain open. No production migration or deployment is authorized by this
