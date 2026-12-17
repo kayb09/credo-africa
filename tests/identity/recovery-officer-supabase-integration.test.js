@@ -823,15 +823,6 @@ test("Recovery Officer decisions enforce the evidence matrix, attestations, audi
       returning id
     `, [ownerId, randomUUID(), category, name, phoneStatus]);
     caseIds.push(result.rows[0].id);
-    if (status === "approved") {
-      await db.query(`
-        insert into credo_private.recovery_decision_assessments
-          (case_id, officer_user_id, decision, reason_code, no_conflicts,
-           no_multiple_claimants, no_fraud_signal, legal_authority_clear,
-           sources_independently_verified)
-        values ($1, $2, 'approved', 'evidence_standard_met', true, true, true, true, true)
-      `, [result.rows[0].id, reviewerId]);
-    }
     return result.rows[0].id;
   }
   async function addB(caseId, group, predates, sourceLabel) {
@@ -1132,7 +1123,7 @@ test("Recovery Officer owner linking is atomic, approved-only, idempotent and pr
     assert.ok(businessesAfter.rows.every((row) => row.owner_id === candidateOwner));
 
     const audit = await db.query(`
-      select count(*)::int as count, min(target_owner_id) as target_owner_id
+      select count(*)::int as count, bool_or(target_owner_id = $3) as target_owner_matches
       from credo_private.recovery_audit_events
       where case_id=$1 and event_type='owner_linked' and actor_user_id=$2
     `, [successCase, officerId]);
