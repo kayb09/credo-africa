@@ -218,3 +218,12 @@ This design does not authorize production or staging changes. Implementation mus
 The founder approves the proposed review-channel architecture in [existing-merchant-recovery-implementation-plan.md](./existing-merchant-recovery-implementation-plan.md): a private authenticated Recovery Officer screen inside Credo, backed by a dedicated Supabase Edge Function that validates the caller's Auth identity and checks the current server-managed Recovery Officer role for each privileged request. Owner linking must occur only through a narrow transactional server-side operation with fresh authorization, row locking, and an atomic audit record.
 
 This is approval of the architecture direction only. It does not authorize implementation, schema changes, Edge Function creation or deployment, hosted configuration, staging or production access, live recovery, or merchant linking. Retention, no-match intake, appeal, secure operator identity/MFA and the local security test plan remain release gates.
+
+
+## 12. Founder decision — no-match intake and appeals
+
+**Decision: APPROVED by the founder on 17 December 2026.**
+
+The founder approved the no-match intake fields, privacy restrictions, one reconsideration within 30 calendar days, unchanged evidence requirements, governance holds for high-risk cases, and explicit disclosure that reconsideration by the sole initial Recovery Officer is not independent review. The complete policy is recorded in [existing-merchant-recovery-intake-and-appeals.md](./existing-merchant-recovery-intake-and-appeals.md).
+
+The approved retention schedule continues to apply, subject to South African privacy/legal review. This policy approval does not authorize implementation, schema changes, deployment, hosted configuration, identity-document collection, live recovery, or merchant linking.
