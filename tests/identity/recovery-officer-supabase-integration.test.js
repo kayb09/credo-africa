@@ -628,6 +628,7 @@ test("Recovery Officer evidence capture and private notes enforce evidence class
   const password = `Credo-Evidence-${randomUUID()}!Aa1`;
   let officerId;
   let claimantId;
+  let rejectionClaimantId;
   let caseId;
   let selfCaseId;
   let assignmentId;
@@ -652,6 +653,9 @@ test("Recovery Officer evidence capture and private notes enforce evidence class
     const claimant = await admin.auth.admin.createUser({ email: claimantEmail, password, email_confirm: true });
     assert.ifError(claimant.error);
     claimantId = claimant.data.user.id;
+    const rejectionClaimant = await admin.auth.admin.createUser({ email: rejectionClaimantEmail, password, email_confirm: true });
+    assert.ifError(rejectionClaimant.error);
+    rejectionClaimantId = rejectionClaimant.data.user.id;
 
     const officerClient = createPublicClient();
     const login = await officerClient.auth.signInWithPassword({ email: officerEmail, password });
@@ -777,6 +781,7 @@ test("Recovery Officer evidence capture and private notes enforce evidence class
     }
     if (officerId) await admin.auth.admin.deleteUser(officerId);
     if (claimantId) await admin.auth.admin.deleteUser(claimantId);
+    if (rejectionClaimantId) await admin.auth.admin.deleteUser(rejectionClaimantId);
     await db.end();
   }
 });
@@ -791,9 +796,11 @@ test("Recovery Officer decisions enforce the evidence matrix, attestations, audi
   });
   const officerEmail = `credo-decision-officer-${randomUUID()}@example.test`;
   const claimantEmail = `credo-decision-claimant-${randomUUID()}@example.test`;
+  const rejectionClaimantEmail = `credo-decision-rejection-claimant-${randomUUID()}@example.test`;
   const password = `Credo-Decision-${randomUUID()}!Aa1`;
   let officerId;
   let claimantId;
+  let rejectionClaimantId;
   let assignmentId;
   const caseIds = [];
 
@@ -841,6 +848,9 @@ test("Recovery Officer decisions enforce the evidence matrix, attestations, audi
     const claimant = await admin.auth.admin.createUser({ email: claimantEmail, password, email_confirm: true });
     assert.ifError(claimant.error);
     claimantId = claimant.data.user.id;
+    const rejectionClaimant = await admin.auth.admin.createUser({ email: rejectionClaimantEmail, password, email_confirm: true });
+    assert.ifError(rejectionClaimant.error);
+    rejectionClaimantId = rejectionClaimant.data.user.id;
     const officerClient = createPublicClient();
     const login = await officerClient.auth.signInWithPassword({ email: officerEmail, password });
     assert.ifError(login.error);
@@ -914,7 +924,7 @@ test("Recovery Officer decisions enforce the evidence matrix, attestations, audi
     assert.equal(decisionRows.rows[0].supporting_b_sources, 2);
     assert.equal(decisionRows.rows[0].has_predating_b_source, true);
 
-    rejectionCase = await makeCase("phone_lost", "lost", "Decision Rejection Test");
+    rejectionCase = await makeCase("phone_lost", "lost", "Decision Rejection Test", rejectionClaimantId);
     selfCase = await makeCase("phone_changed", "changed", "Officer Own Recovery Case", officerId);
 
     const auditRows = await db.query(`
@@ -966,6 +976,7 @@ test("Recovery Officer decisions enforce the evidence matrix, attestations, audi
     }
     if (officerId) await admin.auth.admin.deleteUser(officerId);
     if (claimantId) await admin.auth.admin.deleteUser(claimantId);
+    if (rejectionClaimantId) await admin.auth.admin.deleteUser(rejectionClaimantId);
     await db.end();
   }
 });
