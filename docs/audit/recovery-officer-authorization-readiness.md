@@ -50,3 +50,19 @@ This assessment authorizes no code implementation, schema migration, role assign
 
 **Readiness: NOT READY FOR ROLE ACTIVATION.**
 **Next safe engineering increment:** local-only Recovery Officer authorization proof-of-concept and test design, after founder approval of retention and resolution of the remaining intake, appeal, and MFA/session requirements.
+
+
+## 7. Local authorization proof-of-concept — 17 December 2026
+
+A framework-neutral authorization policy gate was added in `recovery-officer-authz.js`, with tests in `tests/identity/recovery-officer-authz.test.js`. It requires, in order:
+
+1. a Bearer access token;
+2. successful verification by an injected Supabase Auth adapter;
+3. current MFA assurance level `aal2`;
+4. an active `recovery_officer` assignment returned by a server-side role-store adapter using only the verified Auth user UUID.
+
+The policy fails closed when token verification, MFA assurance, or role lookup fails. A valid session with a revoked role is denied. Caller-supplied identity is not used. The module contains no credentials or network access and is not a deployable Edge Function.
+
+**Local result:** 9/9 Node tests passed on the authorized Windows workstation using Node v24.24.0. The workstation does not have Deno installed, so no Supabase Edge Function was built or run locally. The workflow was updated to run these policy tests in CI alongside existing isolated security suites.
+
+This is a policy proof-of-concept only. Production adapters, private role schema, MFA enrollment/recovery policy, assignment/revocation workflow, integration tests, and deployed Edge Function remain unimplemented. No Auth identity was looked up, no Recovery Officer role was assigned, and no hosted service was accessed.

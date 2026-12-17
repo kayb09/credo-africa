@@ -1,8 +1,9 @@
-# Existing merchant recovery — retention schedule proposal
+# Existing merchant recovery — retention schedule
 
-**Status:** PROPOSED FOR FOUNDER REVIEW. Not an approved retention policy and not legal advice.
+**Status:** FOUNDER-APPROVED ENGINEERING BASELINE, subject to South African privacy/legal review before adoption or implementation.
 **Prepared:** 17 December 2026
-**Scope:** Future Credo existing-merchant recovery cases only. This proposal does not change retention for merchant profiles, transaction/activity evidence, general security logs, backups, or other Credo services.
+**Founder approval:** 17 December 2026
+**Scope:** Future Credo existing-merchant recovery cases only. This schedule does not change retention for merchant profiles, transaction/activity evidence, general security logs, backups, or other Credo services.
 
 ## 1. Design principles
 
@@ -14,9 +15,9 @@
 6. Deletion must cover primary records, evidence metadata, derived copies, exports, and scheduled jobs. Backup copies must expire under the documented backup lifecycle; they must not be restored into active use without reapplying deletion obligations.
 7. Retention periods are maximums, not targets. Delete sooner when the purpose ends and no hold or legal requirement applies.
 
-## 2. Proposed schedule
+## 2. Approved engineering schedule
 
-| Record category | Proposed period | End-of-period action |
+| Record category | Approved period | End-of-period action |
 |---|---:|---|
 | Unsubmitted/incomplete intake drafts, if any are persisted | 30 days from last activity | Delete draft and associated contact/intake metadata. Prefer not to persist drafts at all. |
 | Pending requests awaiting claimant evidence | 90 days from last meaningful claimant activity | Mark expired after a neutral reminder where a safe contact channel exists; delete operational case details within 30 days after expiry. |
@@ -26,7 +27,7 @@
 | Minimal recovery decision and security audit events | 3 years from the event | Delete or irreversibly de-identify when the period ends, unless a documented legal hold or confirmed legal requirement applies. |
 | Recovery screen access/security logs | 90 days | Delete or aggregate; never log credentials, tokens, OTPs, full evidence notes, or unnecessary personal data. |
 
-## 3. What the minimum audit record may contain
+## 3. Minimum audit record
 
 Subject to final schema and privacy review, retain only:
 - opaque case reference;
@@ -51,13 +52,13 @@ Do not copy claimant narratives, full phone numbers, identity-document data, sup
 
 ## 5. South African privacy/legal review required
 
-This is a product-engineering proposal, not a claim that these periods satisfy every legal obligation. Before adoption, obtain a South African privacy/legal review of the purposes, lawful basis, notice wording, data-subject rights, recordkeeping duties, limitation/dispute requirements, and any applicable sector obligations. Confirm the periods against Credo's actual contractual and institutional arrangements.
+Founder approval establishes the engineering baseline only. Before adoption or implementation, obtain a South African privacy/legal review of the purposes, lawful basis, notice wording, data-subject rights, recordkeeping duties, limitation/dispute requirements, and any applicable sector obligations. Confirm the periods against Credo's actual contractual and institutional arrangements.
 
-The POPIA retention principle is purpose-limited: personal information should not be kept longer than necessary unless a recognized legal ground justifies retention. The proposed three-year audit period is a conservative operational starting point for review, not a statement that POPIA prescribes three years.
+The POPIA retention principle is purpose-limited: personal information should not be kept longer than necessary unless a recognized legal ground justifies retention. The approved three-year audit period is an operational starting point for legal review, not a statement that POPIA prescribes three years.
 
 ## 6. Implementation gates
 
-Do not implement retention tables or deletion jobs until the founder approves the schedule and the privacy/legal review confirms the purposes and periods. Before implementation, specify:
+Before implementation, specify:
 - exact columns and data classification for each record;
 - case-state timestamps that start each clock;
 - handling of reopened/appealed cases and linked prior cases;
@@ -65,4 +66,10 @@ Do not implement retention tables or deletion jobs until the founder approves th
 - backup expiry and restore-time deletion reconciliation;
 - test cases proving deletion, hold preservation, idempotency, and audit minimization.
 
-**Decision requested:** Founder approval or revision of the proposed periods and controls above. No schema, code, hosted configuration, or production system was changed to create this proposal.
+No schema, code, hosted configuration, or production system was changed by approval of this schedule. Legal review remains a prerequisite to adoption and implementation.
+
+## 7. Founder approval record
+
+**Decision: APPROVED** by the founder on 17 December 2026.
+
+The founder approved the proposed retention periods and controls in this document. Approval is subject to South African privacy/legal review before the schedule is adopted as Credo's operational/legal retention policy or implemented in software. It does not authorize recovery schema changes, deletion jobs, hosted configuration, deployment, or production changes.
