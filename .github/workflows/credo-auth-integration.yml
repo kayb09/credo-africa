@@ -7,6 +7,9 @@ on:
       - credo-merchant-identity-v1
     paths:
       - 'identity-auth.js'
+      - 'index.html'
+      - 'playwright.config.js'
+      - 'tests/browser/**'
       - 'tests/identity/auth-integration.test.js'
       - 'tests/identity/local-supabase/**'
       - '.github/workflows/credo-auth-integration.yml'
@@ -32,7 +35,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm install --no-save --package-lock=false supabase@3.6.0 @supabase/supabase-js@2.120.1
+          npm install --no-save --package-lock=false supabase@3.6.0 @supabase/supabase-js@2.120.1 @playwright/test@1.58.2
 
       - name: Validate isolated Supabase configuration
         shell: bash
@@ -62,6 +65,18 @@ jobs:
         run: |
           set -euo pipefail
           node --test tests/identity/auth-integration.test.js
+
+      - name: Install Chromium for browser tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx playwright install --with-deps chromium
+
+      - name: Verify Credo merchant screens in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx playwright test --config=playwright.config.js
 
       - name: Stop disposable Supabase stack
         if: always()

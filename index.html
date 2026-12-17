@@ -84,8 +84,8 @@ const C = {
   blue:"#3B6EF8", text:"#F0F4FF", muted:"#6B7A99", red:"#FF6B6B"
 };
 
-const SUPABASE_URL = "https://mfvhurvsgnzltkwvmoki.supabase.co";
-const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1mdmh1cnZzZ256bHRrd3Ztb2tpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA0NTI1MTAsImV4cCI6MjA5NjAyODUxMH0.pTQJ7WXXGMxbsMLSey5JDBV3go10XUhWJXqUBJW2gBo";
+const SUPABASE_URL = window.CREDO_SUPABASE_CONFIG?.url || "https://mfvhurvsgnzltkwvmoki.supabase.co";
+const SUPABASE_KEY = window.CREDO_SUPABASE_CONFIG?.key || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1mdmh1cnZzZ256bHRrd3Ztb2tpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA0NTI1MTAsImV4cCI6MjA5NjAyODUxMH0.pTQJ7WXXGMxbsMLSey5JDBV3go10XUhWJXqUBJW2gBo";
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
 });
