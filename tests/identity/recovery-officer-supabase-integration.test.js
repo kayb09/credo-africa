@@ -13,9 +13,11 @@ const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABAS
 const SERVICE_ROLE_KEY = process.env.SERVICE_ROLE_KEY;
 const DB_URL = process.env.DB_URL;
 const FUNCTION_URL = process.env.RECOVERY_OFFICER_FUNCTION_URL;
+const INTAKE_URL = process.env.RECOVERY_CASE_INTAKE_URL;
+const STATUS_URL = process.env.RECOVERY_CASE_STATUS_URL;
 
 for (const [name, value] of Object.entries({
-  SUPABASE_URL, SUPABASE_KEY, SERVICE_ROLE_KEY, DB_URL, FUNCTION_URL,
+  SUPABASE_URL, SUPABASE_KEY, SERVICE_ROLE_KEY, DB_URL, FUNCTION_URL, INTAKE_URL, STATUS_URL,
 })) {
   assert.ok(value, `${name} must point to the disposable local Supabase stack`);
 }
@@ -341,6 +343,115 @@ test("private recovery case schema enforces isolation, minimal evidence metadata
     }
     if (userId) await admin.auth.admin.deleteUser(userId);
     if (reviewerUserId) await admin.auth.admin.deleteUser(reviewerUserId);
+    await db.end();
+  }
+});
+
+
+test("claimant recovery intake and status endpoints enforce authentication, idempotency and claimant-only visibility", async () => {
+  const db = new Client({ connectionString: DB_URL });
+  await db.connect();
+  const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const email = `credo-intake-${randomUUID()}@example.test`;
+  const password = `Credo-Intake-${randomUUID()}!Aa1`;
+  const otherEmail = `credo-intake-other-${randomUUID()}@example.test`;
+  const otherPassword = `Credo-Other-${randomUUID()}!Aa1`;
+  let userId;
+  let otherUserId;
+  let caseId;
+
+  async function call(url, token, body) {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+        apikey: SUPABASE_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+    return { status: response.status, body: await response.json() };
+  }
+
+  try {
+    const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    assert.ifError(created.error);
+    userId = created.data.user.id;
+    const other = await admin.auth.admin.createUser({
+      email: otherEmail,
+      password: otherPassword,
+      email_confirm: true,
+    });
+    assert.ifError(other.error);
+    otherUserId = other.data.user.id;
+
+    const claimant = createPublicClient();
+    const login = await claimant.auth.signInWithPassword({ email, password });
+    assert.ifError(login.error);
+    const token = login.data.session.access_token;
+    const payload = {
+      idempotency_key: randomUUID(),
+      claimant_user_id: otherUserId,
+      request_category: "no_match",
+      previous_business_name: "Old Trading Name",
+      general_trading_area: "Diepkloof",
+      business_category: "retail",
+      profile_use_period: "Around 2024",
+      historic_phone_status: "lost",
+      claimant_explanation: "I used Credo previously and lost access to my old phone.",
+    };
+
+    const unauthenticated = await call(INTAKE_URL, null, payload);
+    assert.equal(unauthenticated.status, 401);
+
+    const invalid = await call(INTAKE_URL, token, { ...payload, claimant_user_id: userId, previous_business_name: "" });
+    assert.equal(invalid.status, 400);
+
+    const first = await call(INTAKE_URL, token, payload);
+    assert.equal(first.status, 202);
+    assert.equal(first.body.status, "received");
+    assert.deepEqual(Object.keys(first.body).sort(), ["case_reference", "status"]);
+    assert.ok(first.body.case_reference);
+    caseId = first.body.case_reference;
+
+    const replay = await call(INTAKE_URL, token, payload);
+    assert.equal(replay.status, 202);
+    assert.equal(replay.body.case_reference, caseId);
+
+    const secondKeySameOpenCase = await call(INTAKE_URL, token, { ...payload, idempotency_key: randomUUID() });
+    assert.equal(secondKeySameOpenCase.status, 202);
+    assert.equal(secondKeySameOpenCase.body.case_reference, caseId);
+
+    const status = await call(STATUS_URL, token, { case_reference: caseId });
+    assert.equal(status.status, 200);
+    assert.deepEqual(status.body, { case_reference: caseId, status: "received" });
+
+    const otherClient = createPublicClient();
+    const otherLogin = await otherClient.auth.signInWithPassword({ email: otherEmail, password: otherPassword });
+    assert.ifError(otherLogin.error);
+    const crossAccount = await call(STATUS_URL, otherLogin.data.session.access_token, { case_reference: caseId });
+    assert.equal(crossAccount.status, 404);
+    assert.deepEqual(crossAccount.body, { error: "case_not_found" });
+
+    const rows = await db.query(
+      "select count(*)::int as count from credo_private.recovery_cases where claimant_user_id=$1 and case_kind='recovery'",
+      [userId],
+    );
+    assert.equal(rows.rows[0].count, 1);
+    const audit = await db.query(
+      "select count(*)::int as count from credo_private.recovery_audit_events where case_id=$1 and event_type='request_created'",
+      [caseId],
+    );
+    assert.equal(audit.rows[0].count, 1);
+  } finally {
+    if (caseId) {
+      await db.query("delete from credo_private.recovery_audit_events where case_id=$1", [caseId]);
+      await db.query("delete from credo_private.recovery_cases where id=$1", [caseId]);
+    }
+    if (userId) await admin.auth.admin.deleteUser(userId);
+    if (otherUserId) await admin.auth.admin.deleteUser(otherUserId);
     await db.end();
   }
 });

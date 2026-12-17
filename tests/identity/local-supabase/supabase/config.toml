@@ -62,3 +62,11 @@ verify_enabled = true
 [functions.recovery-officer-authz]
 verify_jwt = true
 entrypoint = '../../../../supabase/functions/recovery-officer-authz/index.ts'
+
+[functions.recovery-case-intake]
+verify_jwt = true
+entrypoint = '../../../../supabase/functions/recovery-case-intake/index.ts'
+
+[functions.recovery-case-status]
+verify_jwt = true
+entrypoint = '../../../../supabase/functions/recovery-case-status/index.ts'

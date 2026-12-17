@@ -12,6 +12,8 @@ on:
       - 'recovery-officer-authz.js'
       - 'recovery-officer-supabase-adapter.js'
       - 'supabase/functions/recovery-officer-authz/**'
+      - 'supabase/functions/recovery-case-intake/**'
+      - 'supabase/functions/recovery-case-status/**'
       - 'tests/browser/**'
       - 'tests/identity/auth-integration.test.js'
       - 'tests/identity/recovery-officer-supabase-integration.test.js'
@@ -68,6 +70,8 @@ jobs:
           echo "DB_URL=$DB_URL" >> "$GITHUB_ENV"
           echo "MAILPIT_URL=http://127.0.0.1:54324" >> "$GITHUB_ENV"
           echo "RECOVERY_OFFICER_FUNCTION_URL=http://127.0.0.1:54321/functions/v1/recovery-officer-authz" >> "$GITHUB_ENV"
+          echo "RECOVERY_CASE_INTAKE_URL=http://127.0.0.1:54321/functions/v1/recovery-case-intake" >> "$GITHUB_ENV"
+          echo "RECOVERY_CASE_STATUS_URL=http://127.0.0.1:54321/functions/v1/recovery-case-status" >> "$GITHUB_ENV"
 
       - name: Verify real Auth flows
         shell: bash
