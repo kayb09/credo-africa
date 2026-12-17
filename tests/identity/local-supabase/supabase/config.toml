@@ -90,3 +90,7 @@ entrypoint = '../../../../supabase/functions/recovery-officer-notes/index.ts'
 [functions.recovery-officer-decision]
 verify_jwt = true
 entrypoint = '../../../../supabase/functions/recovery-officer-decision/index.ts'
+
+[functions.recovery-officer-link-owner]
+verify_jwt = true
+entrypoint = '../../../../supabase/functions/recovery-officer-link-owner/index.ts'

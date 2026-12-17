@@ -823,6 +823,15 @@ test("Recovery Officer decisions enforce the evidence matrix, attestations, audi
       returning id
     `, [ownerId, randomUUID(), category, name, phoneStatus]);
     caseIds.push(result.rows[0].id);
+    if (status === "approved") {
+      await db.query(`
+        insert into credo_private.recovery_decision_assessments
+          (case_id, officer_user_id, decision, reason_code, no_conflicts,
+           no_multiple_claimants, no_fraud_signal, legal_authority_clear,
+           sources_independently_verified)
+        values ($1, $2, 'approved', 'evidence_standard_met', true, true, true, true, true)
+      `, [result.rows[0].id, reviewerId]);
+    }
     return result.rows[0].id;
   }
   async function addB(caseId, group, predates, sourceLabel) {
@@ -972,6 +981,201 @@ test("Recovery Officer decisions enforce the evidence matrix, attestations, audi
     if (officerId) await admin.auth.admin.deleteUser(officerId);
     if (claimantId) await admin.auth.admin.deleteUser(claimantId);
     if (rejectionClaimantId) await admin.auth.admin.deleteUser(rejectionClaimantId);
+    await db.end();
+  }
+});
+
+test("Recovery Officer owner linking is atomic, approved-only, idempotent and preserves owner/business IDs", async () => {
+  const linkUrl = process.env.RECOVERY_OFFICER_LINK_URL;
+  assert.ok(linkUrl, "RECOVERY_OFFICER_LINK_URL must point to disposable local Supabase");
+  const db = new Client({ connectionString: DB_URL });
+  await db.connect();
+  const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const password = `Credo-Link-${randomUUID()}!Aa1`;
+  const emails = Array.from({ length: 6 }, (_, i) => `credo-link-${i}-${randomUUID()}@example.test`);
+  const userIds = [];
+  const caseIds = [];
+  const ownerIds = [];
+  let assignmentId;
+  let officerToken;
+  let aal1Token;
+  const businessIds = [];
+
+  async function createUser(email) {
+    const result = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    assert.ifError(result.error);
+    userIds.push(result.data.user.id);
+    return result.data.user.id;
+  }
+  async function makeCase(claimantId, reviewerId, status = "approved") {
+    const result = await db.query(`
+      insert into credo_private.recovery_cases
+        (claimant_user_id, idempotency_key, request_category, previous_business_name,
+         general_trading_area, business_category, profile_use_period, historic_phone_status,
+         status, decision_by, decision_at, decision_reason_code)
+      values ($1, $2, 'phone_lost', 'Owner Link Test', 'Diepkloof', 'retail', '2025-2026', 'lost',
+              $3, $4, case when $3='approved' then now() else null end,
+              case when $3='approved' then 'evidence_standard_met' else null end)
+      returning id
+    `, [claimantId, randomUUID(), status, status === "approved" ? reviewerId : null]);
+    caseIds.push(result.rows[0].id);
+    if (status === "approved") {
+      await db.query(`
+        insert into credo_private.recovery_decision_assessments
+          (case_id, officer_user_id, decision, reason_code, no_conflicts,
+           no_multiple_claimants, no_fraud_signal, legal_authority_clear,
+           sources_independently_verified)
+        values ($1, $2, 'approved', 'evidence_standard_met', true, true, true, true, true)
+      `, [result.rows[0].id, reviewerId]);
+    }
+    return result.rows[0].id;
+  }
+  async function makeOwner(authUserId = null) {
+    const result = await db.query("insert into public.owners(auth_user_id) values ($1) returning id", [authUserId]);
+    ownerIds.push(result.rows[0].id);
+    return result.rows[0].id;
+  }
+  async function invokeLink(token, caseId, ownerId) {
+    const response = await fetch(linkUrl, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, apikey: SUPABASE_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ case_reference: caseId, candidate_owner_reference: ownerId }),
+    });
+    return { status: response.status, body: await response.json() };
+  }
+
+  try {
+    const officerId = await createUser(emails[0]);
+    const claimantId = await createUser(emails[1]);
+    const linkedElsewhereId = await createUser(emails[2]);
+    const secondClaimantId = await createUser(emails[3]);
+    const reviewerId = await createUser(emails[4]);
+    const missingAssessmentClaimantId = await createUser(emails[5]);
+
+    const officerClient = createPublicClient();
+    const login = await officerClient.auth.signInWithPassword({ email: emails[0], password });
+    assert.ifError(login.error);
+    aal1Token = login.data.session.access_token;
+
+    const successCase = await makeCase(claimantId, reviewerId);
+    const notApprovedCase = await makeCase(secondClaimantId, reviewerId, "requested");
+    const claimantAlreadyLinkedCase = await makeCase(linkedElsewhereId, reviewerId);
+    const selfCase = await makeCase(officerId, reviewerId);
+    const missingAssessmentCase = await makeCase(missingAssessmentClaimantId, reviewerId);
+    await db.query("delete from credo_private.recovery_decision_assessments where case_id=$1", [missingAssessmentCase]);
+
+    const candidateOwner = await makeOwner();
+    const alreadyLinkedOwner = await makeOwner(linkedElsewhereId);
+    const secondCandidateOwner = await makeOwner();
+    const missingAssessmentOwner = await makeOwner();
+
+    const businessesBefore = await db.query(`
+      insert into public.businesses(owner_id, business_name)
+      values ($1, 'Existing business one'), ($1, 'Existing business two')
+      returning id, owner_id, business_name
+    `, [candidateOwner]);
+    businessIds.push(...businessesBefore.rows.map((row) => row.id));
+
+    const noMfa = await invokeLink(aal1Token, successCase, candidateOwner);
+    assert.equal(noMfa.status, 403);
+    assert.equal(noMfa.body.error, "mfa_required");
+
+    const enrolled = await officerClient.auth.mfa.enroll({ factorType: "totp", friendlyName: "Credo owner link test" });
+    assert.ifError(enrolled.error);
+    const challenge = await officerClient.auth.mfa.challenge({ factorId: enrolled.data.id });
+    assert.ifError(challenge.error);
+    const verified = await officerClient.auth.mfa.verify({
+      factorId: enrolled.data.id, challengeId: challenge.data.id, code: totp(enrolled.data.totp.secret),
+    });
+    assert.ifError(verified.error);
+    officerToken = verified.data.access_token;
+
+    const noRole = await invokeLink(officerToken, successCase, candidateOwner);
+    assert.equal(noRole.status, 403);
+    assert.equal(noRole.body.error, "recovery_officer_required");
+
+    const assignment = await db.query(`
+      insert into credo_private.recovery_officer_assignments (user_id, role, status)
+      values ($1, 'recovery_officer', 'active') returning id
+    `, [officerId]);
+    assignmentId = assignment.rows[0].id;
+
+    const unknownOwner = await invokeLink(officerToken, successCase, randomUUID());
+    assert.equal(unknownOwner.status, 404);
+    assert.equal(unknownOwner.body.error, "recovery_target_not_found");
+
+    const missingAssessment = await invokeLink(officerToken, missingAssessmentCase, missingAssessmentOwner);
+    assert.equal(missingAssessment.status, 409);
+    assert.equal(missingAssessment.body.error, "case_approval_assessment_missing");
+
+    const notApproved = await invokeLink(officerToken, notApprovedCase, secondCandidateOwner);
+    assert.equal(notApproved.status, 409);
+    assert.equal(notApproved.body.error, "case_not_approved");
+
+    const linked = await invokeLink(officerToken, successCase, candidateOwner);
+    assert.equal(linked.status, 200);
+    assert.equal(linked.body.status, "linked");
+    assert.equal(linked.body.owner_linked, true);
+    assert.equal(linked.body.replayed, false);
+
+    const ownerState = await db.query("select id, auth_user_id from public.owners where id=$1", [candidateOwner]);
+    assert.equal(ownerState.rows[0].id, candidateOwner);
+    assert.equal(ownerState.rows[0].auth_user_id, claimantId);
+    const caseState = await db.query("select status, candidate_owner_id from credo_private.recovery_cases where id=$1", [successCase]);
+    assert.equal(caseState.rows[0].status, "linked");
+    assert.equal(caseState.rows[0].candidate_owner_id, candidateOwner);
+
+    const businessesAfter = await db.query("select id, owner_id, business_name from public.businesses where owner_id=$1 order by id", [candidateOwner]);
+    assert.deepEqual(businessesAfter.rows.map((row) => row.id).sort(), businessIds.sort());
+    assert.ok(businessesAfter.rows.every((row) => row.owner_id === candidateOwner));
+
+    const audit = await db.query(`
+      select count(*)::int as count, min(target_owner_id) as target_owner_id
+      from credo_private.recovery_audit_events
+      where case_id=$1 and event_type='owner_linked' and actor_user_id=$2
+    `, [successCase, officerId]);
+    assert.equal(audit.rows[0].count, 1);
+    assert.equal(audit.rows[0].target_owner_id, candidateOwner);
+
+    const replay = await invokeLink(officerToken, successCase, candidateOwner);
+    assert.equal(replay.status, 200);
+    assert.equal(replay.body.replayed, true);
+    const replayAudit = await db.query(`
+      select count(*)::int as count from credo_private.recovery_audit_events
+      where case_id=$1 and event_type='owner_linked'
+    `, [successCase]);
+    assert.equal(replayAudit.rows[0].count, 1);
+
+    const ownerAlreadyLinked = await invokeLink(officerToken, claimantAlreadyLinkedCase, alreadyLinkedOwner);
+    assert.equal(ownerAlreadyLinked.status, 409);
+    assert.equal(ownerAlreadyLinked.body.error, "owner_link_conflict");
+
+    const claimantAlreadyLinked = await invokeLink(officerToken, claimantAlreadyLinkedCase, secondCandidateOwner);
+    assert.equal(claimantAlreadyLinked.status, 409);
+    assert.equal(claimantAlreadyLinked.body.error, "owner_link_conflict");
+
+    const selfReview = await invokeLink(officerToken, selfCase, secondCandidateOwner);
+    assert.equal(selfReview.status, 403);
+    assert.equal(selfReview.body.error, "self_review_blocked");
+
+    await db.query("update credo_private.recovery_officer_assignments set status='revoked', revoked_at=now() where id=$1", [assignmentId]);
+    const revoked = await invokeLink(officerToken, successCase, candidateOwner);
+    assert.equal(revoked.status, 403);
+    assert.equal(revoked.body.error, "recovery_officer_required");
+  } finally {
+    if (assignmentId) await db.query("delete from credo_private.recovery_officer_assignments where id=$1", [assignmentId]);
+    for (const id of caseIds) {
+      await db.query("delete from credo_private.recovery_audit_events where case_id=$1", [id]);
+      await db.query("delete from credo_private.recovery_decision_assessments where case_id=$1", [id]);
+      await db.query("delete from credo_private.recovery_evidence_items where case_id=$1", [id]);
+      await db.query("delete from credo_private.recovery_officer_notes where case_id=$1", [id]);
+      await db.query("delete from credo_private.recovery_cases where id=$1", [id]);
+    }
+    if (businessIds.length) await db.query("delete from public.businesses where id = any($1::uuid[])", [businessIds]);
+    if (ownerIds.length) await db.query("delete from public.owners where id = any($1::uuid[])", [ownerIds]);
+    for (const id of userIds) await admin.auth.admin.deleteUser(id);
     await db.end();
   }
 });

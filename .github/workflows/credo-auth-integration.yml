@@ -19,6 +19,7 @@ on:
       - 'supabase/functions/recovery-officer-evidence/**'
       - 'supabase/functions/recovery-officer-notes/**'
       - 'supabase/functions/recovery-officer-decision/**'
+      - 'supabase/functions/recovery-officer-link-owner/**'
       - 'tests/browser/**'
       - 'tests/identity/auth-integration.test.js'
       - 'tests/identity/recovery-officer-supabase-integration.test.js'
@@ -82,6 +83,7 @@ jobs:
           echo "RECOVERY_OFFICER_EVIDENCE_URL=http://127.0.0.1:54321/functions/v1/recovery-officer-evidence" >> "$GITHUB_ENV"
           echo "RECOVERY_OFFICER_NOTES_URL=http://127.0.0.1:54321/functions/v1/recovery-officer-notes" >> "$GITHUB_ENV"
           echo "RECOVERY_OFFICER_DECISION_URL=http://127.0.0.1:54321/functions/v1/recovery-officer-decision" >> "$GITHUB_ENV"
+          echo "RECOVERY_OFFICER_LINK_URL=http://127.0.0.1:54321/functions/v1/recovery-officer-link-owner" >> "$GITHUB_ENV"
 
       - name: Verify real Auth flows
         shell: bash
