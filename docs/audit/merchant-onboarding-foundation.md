@@ -65,7 +65,11 @@ integration were not changed.
   detected through RLS. A legacy owner without a matching verified phone
   cannot be reliably discovered from the available fields. The recovery
   process for that case must be defined before broad merchant signup; this
-  implementation must not claim universal unlinked-owner detection.
+  implementation must not claim universal unlinked-owner detection. The
+  proposed recovery journey, evidence controls, case lifecycle, and required
+  approvals are documented in
+  [existing-merchant-recovery-design.md](./existing-merchant-recovery-design.md).
+  It is a design only; no recovery request or linking path has been implemented.
 
 ## Verification status
 
@@ -117,6 +121,33 @@ were supplied or configured. The helper's request construction remains covered
 by the mocked Auth client unit test. Real Google OAuth requires a separately
 approved non-production provider setup.
 
+### Browser-level Auth verification
+
+A Playwright/Chromium browser suite was added and passed against the disposable
+local Supabase stack:
+
+- Workflow run: [50051168581](https://github.com/kayb09/credo-africa/actions/runs/50051168581)
+- Commit: `652df515db79995052cf989d5c723ac3b477d7a8`
+- Email registration through the actual Credo landing and Auth screens: passed.
+- Captured local confirmation email opened in the browser: passed.
+- Browser session established after confirmation: passed.
+- Phone registration through the actual Credo Auth screen and fixed local OTP:
+  passed.
+- Browser session established after phone verification: passed.
+- Playwright result: 2 passed, 0 failed.
+- Disposable Supabase stack shutdown: passed.
+
+The test server injects the disposable local Supabase URL and public key into
+the served HTML response only. The production URL/key remain the source defaults;
+the test harness does not write local test credentials into tracked app source.
+No production Auth provider or database was used.
+
+The PostgreSQL/security regression workflow also passed on commit
+`c14c9a5c8fa27227eeb781c3c1a7617d0b9866de`:
+[run 50051027300](https://github.com/kayb09/credo-africa/actions/runs/50051027300).
+The subsequent `652df51` change only corrected the phone browser test to enter
+account-creation mode and was verified by the successful browser workflow.
+
 ### Local checks and remaining verification
 
 Previously completed local checks include:
@@ -126,15 +157,14 @@ Previously completed local checks include:
 - Static shell syntax check for `tests/identity/run.sh` — passed.
 - `node --check tests/identity/auth-integration.test.js` — passed.
 - Supabase local Auth configuration validation — passed with no warnings.
-- `git diff --check` — passed for the integration test changes.
+- Browser server configuration injection smoke check — passed.
+- `git diff --check` — passed for the browser test changes.
 
-The Auth client tests continue to use mocked Supabase methods; the separate
-local Auth integration run now verifies the email and phone flows listed above
-against a running GoTrue service. The PostgreSQL CI tests still validate
-Credo's custom SQL against a synthetic Auth schema rather than applying the
-Credo migrations to the local Supabase stack. Browser-level UI checks, Google
-OAuth provider callbacks, reviewed existing-owner recovery, OTP abuse controls,
-and provider-specific production settings remain open.
+The PostgreSQL CI tests validate Credo's custom SQL against a synthetic Auth
+schema rather than applying the Credo migrations to the local Supabase Auth
+stack. Google OAuth provider callbacks, reviewed existing-owner recovery, OTP
+abuse controls, provider-specific production settings, and later administrator
+and privacy/consent controls remain open.
 
 The current Windows workstation has no Docker runtime, so the disposable
 Supabase and PostgreSQL suites execute in GitHub Actions. No hosted Supabase
@@ -143,10 +173,13 @@ deployment was accessed or changed.
 
 ### Acceptance status
 
-The implementation is committed on the feature branch and its isolated
-PostgreSQL/security and local Supabase Auth CI gates pass. It is **not yet
-accepted as complete Stage 2**. Remaining gates include browser flow checks, a
-reviewed existing-owner recovery process, real Google OAuth provider callback
-verification, OTP abuse controls, provider decisions, and the later
-administrator and privacy/consent controls. No production migration or
-deployment is authorized by this verification.
+The implementation is committed on the feature branch. Isolated
+PostgreSQL/security, real local Supabase Auth integration, and browser-level
+email and phone registration gates pass. It is **not yet accepted as complete
+Stage 2**. The next blocker is a reviewed existing-merchant recovery process:
+recovery authority, evidence standard, review channel, retention, and appeal
+rules must be approved before a secure linking path can be implemented.
+Real Google OAuth provider callback verification, OTP abuse controls,
+provider decisions, and the later administrator and privacy/consent controls
+also remain open. No production migration or deployment is authorized by this
+verification.
