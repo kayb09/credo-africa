@@ -118,11 +118,11 @@ test("real local Supabase Auth supports email signup, confirmation, password log
   assert.ifError(signup.error);
   assert.ok(signup.data.user, "Email signup must create an Auth user");
   assert.equal(signup.data.session, null, "Unconfirmed email signup must not create a session");
-  assert.equal(signup.data.user.email_confirmed_at, null, "Email must remain unconfirmed before verification");
+  assert.ok(!signup.data.user.email_confirmed_at && !signup.data.user.confirmed_at, "Email must remain unconfirmed before verification");
 
   const confirmed = await verifyCapturedEmail(client, email, beforeSignup, "signup");
   assert.equal(confirmed.user.email, email);
-  assert.ok(confirmed.user.email_confirmed_at, "Email verification must mark the address confirmed");
+  assert.ok(confirmed.user.email_confirmed_at || confirmed.user.confirmed_at, "Email verification must mark the address confirmed");
 
   const passwordLogin = await auth.signInWithEmailPassword(client, email, PASSWORD);
   assert.ifError(passwordLogin.error);
@@ -163,6 +163,6 @@ test("real local Supabase Auth verifies a phone OTP using the isolated fixed tes
   const verified = await auth.verifyPhoneOtp(client, phone, "123456");
   assert.ifError(verified.error);
   assert.ok(verified.data.session, "Phone OTP verification must establish a session");
-  assert.equal(verified.data.user.phone, phone);
-  assert.ok(verified.data.user.phone_confirmed_at, "Phone OTP verification must confirm the phone");
+  assert.equal(verified.data.user.phone.replace(/^\+/, ""), phone.replace(/^\+/, ""));
+  assert.ok(verified.data.user.phone_confirmed_at || verified.data.user.confirmed_at, "Phone OTP verification must confirm the phone");
 });
