@@ -2,6 +2,25 @@
 
 # Credo Identity Architecture Decision Record
 
+## Stage 2 implementation approval addendum — recorded 17 December 2026
+
+The founder's Stage 2 brief records approval on **14 December 2026** for
+implementing these merchant authentication options: verified phone OTP, email
+and password, email magic link, and Google OAuth. It also approves the Supabase
+Auth session authority, secure Auth-user-to-existing-owner association,
+atomic creation for new merchants, tenant isolation, and isolated testing
+before any hosted change. This addendum was recorded on 17 December 2026. The
+earlier ADR dated 25 November 2026 remains a proposal and is not rewritten by
+this record. Neither approval selects an SMS/OTP delivery vendor or approves
+production or hosted changes.
+
+Provider settings remain environment-specific prerequisites. SMS delivery and
+phone confirmation, email delivery and confirmation/recovery redirects, and
+Google OAuth credentials and redirect allowlists must be configured and
+verified separately in an explicitly authorized non-production environment.
+No real SMS, provider credential, or hosted Auth setting was used for this
+implementation.
+
 ## 1. Document status
 
 - **Status:** Proposed for review.
@@ -17,6 +36,10 @@ gates in
 [Staging Identity Test Specification](./staging-identity-test-specification.md).
 
 ## 2. Existing system context
+
+The findings in this section describe the pre-Stage-2 repository baseline.
+Current implementation status and verification limits are recorded in
+[merchant-onboarding-foundation.md](./merchant-onboarding-foundation.md).
 
 The following findings are established by the existing Credo read-only audit
 evidence and repository artifacts. Some production observations have a captured

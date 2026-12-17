@@ -186,22 +186,25 @@ export type Database = {
       }
       owners: {
         Row: {
+          auth_user_id: string | null
           created_at: string | null
           full_name: string | null
           id: string
-          phone: string
+          phone: string | null
         }
         Insert: {
+          auth_user_id?: string | null
           created_at?: string | null
           full_name?: string | null
           id?: string
-          phone: string
+          phone?: string | null
         }
         Update: {
+          auth_user_id?: string | null
           created_at?: string | null
           full_name?: string | null
           id?: string
-          phone?: string
+          phone?: string | null
         }
         Relationships: []
       }
@@ -315,7 +318,30 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      create_additional_business: {
+        Args: {
+          p_business_name: string
+          p_business_type?: string | null
+          p_location?: string | null
+          p_request_id: string
+        }
+        Returns: string
+      }
+      create_initial_merchant: {
+        Args: {
+          p_age_years?: number | null
+          p_business_name: string
+          p_business_type?: string | null
+          p_full_name: string
+          p_location?: string | null
+          p_request_id: string
+        }
+        Returns: { business_id: string; owner_id: string }[]
+      }
+      sync_verified_owner_phone: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

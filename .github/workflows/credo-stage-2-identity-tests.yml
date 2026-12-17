@@ -8,8 +8,11 @@ on:
     paths:
       - 'tests/security/**'
       - 'tests/identity/**'
+      - 'identity-auth.js'
+      - 'index.html'
       - 'docs/audit/live-public-schema.sql'
       - 'supabase/migrations/20261216090000_merchant_onboarding_foundation.sql'
+      - 'supabase/migrations/20261217090000_sync_verified_owner_phone.sql'
       - 'supabase/drafts/007_*'
       - 'supabase/drafts/008_*'
       - 'supabase/drafts/009_*'
@@ -41,6 +44,12 @@ jobs:
         run: |
           set -euo pipefail
           bash tests/security/run.sh
+
+      - name: Run merchant Auth client unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/identity/auth-client.test.js
 
       - name: Run isolated merchant identity suite
         shell: bash

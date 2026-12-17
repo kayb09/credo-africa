@@ -1,52 +1,97 @@
-# Merchant onboarding foundation
+# Merchant identity and onboarding implementation
 
-This additive milestone introduces database-owned initial merchant creation and
-additional business creation. Supabase Auth remains the identity/session
-authority. The database accepts no Auth user ID from callers and resolves the
-caller only through `auth.uid()`. Existing owner and business UUIDs are retained;
-no historical identity is inferred from phone or email equality. Phone is
-nullable for new Auth registrations and existing values are untouched.
+This Stage 2 implementation adds browser Supabase Auth flows and database-owned
+merchant onboarding. It is an isolated code change only. No hosted Auth,
+database, provider, production configuration, or deployment was accessed or
+changed.
 
-## Files and guarantees
+## Authentication
 
-- `supabase/migrations/20261216090000_merchant_onboarding_foundation.sql` adds
-  the nullable identity mapping where missing, validates compatible existing
-  mapping constraints, and ensures an `ON DELETE SET NULL` Auth FK and unique
-  non-null mapping. It creates private idempotency ledgers and two
-  `SECURITY DEFINER` RPCs with empty search paths. Initial owner/business writes
-  are one PostgreSQL transaction; retries replay IDs and payload mismatches fail.
-- `tests/identity/` creates disposable PostgreSQL 17, applies the captured static
-  schema and fixtures, then invokes migration RPCs under `authenticated` with
-  the synthetic JWT subject claim. It does not replay historical migrations.
-- `.github/workflows/credo-stage-2-identity-tests.yml` runs both isolated
-  security and identity suites with `contents: read`, no secrets, and Docker
-  containers attached to `--network none`.
+`identity-auth.js` wraps the Supabase Auth client for phone SMS OTP, email and
+password, email magic link, Google OAuth, session change notification, sign-out,
+password reset/update, and verified-phone synchronization. Redirect targets
+are built from the current same-origin application path. The client uses the
+existing public browser key; privileged service-role credentials are not added
+to browser code. Session persistence and callback detection are enabled.
 
-Direct client insert/update/delete/truncate on `owners` and `businesses` is
-revoked. Authenticated reads are owner-mapped and RLS-scoped. Additional
-businesses are attached only to the owner resolved from `auth.uid()`.
+The UI in `index.html` gates the merchant portal and onboarding on a Supabase
+Auth session. It supports registration and sign-in for the approved methods,
+generic error responses, password recovery, and a single-flight submission
+guard. OTP delivery, email delivery, confirmation, and Google OAuth depend on
+provider settings that have not been selected or configured here. No real
+messages were sent.
 
-## Verification
+## Owner association and creation
 
-Run `bash tests/identity/run.sh` and `bash tests/security/run.sh` from the
-repository root. The identity suite checks unauthenticated denial, initial
-creation and replay, payload mismatch, additional-business creation and replay,
-null phone, stable historical UUIDs, cross-tenant read/mutation denial, direct
-mutation denial, and transaction rollback after a forced business insert
-failure. CI runs the same commands.
+The initial onboarding operation is `create_initial_merchant`. It derives the
+caller only from `auth.uid()`, copies a phone only when Supabase Auth marks it
+confirmed, and creates the owner, first business, and idempotency record in
+one PostgreSQL transaction. Existing owner/business IDs are preserved. A
+matching historical phone is a recovery case and is not automatically linked.
+The UI reconciles retries against the caller's RLS-visible owner record before
+repeating creation and after an uncertain response. The request key is stored
+in tab session storage as a retry aid; the database ledger remains authoritative.
 
-## Assumptions and limitations
+The additive `20261217090000_sync_verified_owner_phone.sql` migration updates
+the initial creation RPC to persist the existing `businesses.age_years` field
+and adds `sync_verified_owner_phone()`. This RPC reads the confirmed phone
+from `auth.users`, resolves the owner by the authenticated subject, and fails
+closed on missing mapping or collision. Execute is granted only to the
+authenticated role. It does not perform historical owner linking.
 
-The migration expects the captured `public.owners` (`full_name`, `phone`) and
-`public.businesses` schema plus Supabase Auth's `auth.users` and `auth.uid()`.
-The identity test harness validates the path where `auth_user_id` is absent;
-the existing security regression suite separately validates the security draft
-that supplies the compatible mapping. No OTP, magic-link, or Google OAuth
-provider configuration, frontend, hosted Supabase, or production deployment is
-included. PostgreSQL changes and Auth account creation remain separate
-transaction boundaries. This migration and the 007 hardening file remain
-development artifacts until independently approved for rollout.
+Existing RLS policies scope owner and business reads to the mapped Auth user;
+merchant writes are limited to reviewed RPCs. Additional business creation
+continues through `create_additional_business`. WhatsApp identity and its
+integration were not changed.
 
-Next milestone: design the client registration/session flow and recovery
-handling across the Auth and PostgreSQL transaction boundary, with provider
-configuration reviewed separately.
+## Scope limits
+
+- The onboarding form only collects fields supported by the reviewed schema.
+  It does not save social-media values because the captured schema has no
+  corresponding column.
+- Consent is not represented as complete because no approved durable consent
+  record exists in this milestone.
+- Identity documents and photos are unavailable until private Storage,
+  validation, retention, and review controls are implemented in the later
+  privacy/storage milestone.
+- The prototype PIN/localStorage administrator gate and its UI were removed.
+  Administrator authorization is deferred to its separately reviewed
+  server-side role milestone; no administrator access is provided here.
+- Existing-owner recovery, duplicate/shared/recycled phone resolution, OTP
+  abuse limits, provider selection, and provider-specific configuration remain
+  open operational decisions.
+- The schema has no legacy email identity to compare with Supabase Auth. A
+  verified-phone collision is safely blocked, and an existing mapped owner is
+  detected through RLS. A legacy owner without a matching verified phone
+  cannot be reliably discovered from the available fields. The recovery
+  process for that case must be defined before broad merchant signup; this
+  implementation must not claim universal unlinked-owner detection.
+
+## Verification status
+
+Passed locally:
+
+- `node --test tests/identity/auth-client.test.js` — 11 tests passed.
+- `node --test tests/security/whatsapp-security.test.mjs` — 6 tests passed.
+- Static shell syntax check for `tests/identity/run.sh` — passed.
+- `git diff --check` — passed.
+
+Not run: the PostgreSQL identity suite and PostgreSQL security suite. Both
+require Docker, which is unavailable on the current Windows workstation; each
+stopped before starting a database. The Supabase CLI was also unavailable,
+and its temporary `npx` resolution attempt was blocked by npm registry access.
+The Auth client tests are unit tests with mocked Supabase methods; they do not
+verify actual OTP, email confirmation, OAuth callbacks, session persistence,
+or password recovery against a running Auth service. Those paths require the
+isolated Supabase Auth stack and synthetic test accounts. External SMS and
+Google OAuth delivery/callbacks additionally require separately authorized
+provider configuration and cannot be tested with real providers in this run.
+The isolated CI workflow must run these suites before the database migration
+or Identity milestone can be accepted. No SQL, migration, Docker container,
+Supabase service, or application runtime was executed during this work.
+
+This implementation remains uncommitted and is **not ready for Stage 2
+acceptance** until PostgreSQL/Auth integration, existing-owner recovery
+behavior, and browser flow checks are resolved. It is ready for founder and
+engineering review as an implementation candidate, not a claim of verified
+hosted compatibility or production readiness.
