@@ -160,6 +160,12 @@ BEGIN
      OR has_function_privilege('anon','public.create_expense_entry(uuid,numeric,date,text,text)','EXECUTE')
      OR has_function_privilege('service_role','public.create_revenue_entry(uuid,numeric,date)','EXECUTE')
      OR has_function_privilege('service_role','public.create_expense_entry(uuid,numeric,date,text,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.current_business_ids()','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.is_admin()','EXECUTE')
+     OR has_function_privilege('anon','public.current_business_ids()','EXECUTE')
+     OR has_function_privilege('anon','public.is_admin()','EXECUTE')
+     OR has_function_privilege('service_role','public.current_business_ids()','EXECUTE')
+     OR has_function_privilege('service_role','public.is_admin()','EXECUTE')
   THEN RAISE EXCEPTION 'Authenticated merchant RPC grants are missing or too broad'; END IF;
 
   IF EXISTS (
@@ -171,7 +177,9 @@ BEGIN
         'public.create_additional_business(uuid,text,text,text)'::regprocedure,
         'public.sync_verified_owner_phone()'::regprocedure,
         'public.create_revenue_entry(uuid,numeric,date)'::regprocedure,
-        'public.create_expense_entry(uuid,numeric,date,text,text)'::regprocedure
+        'public.create_expense_entry(uuid,numeric,date,text,text)'::regprocedure,
+        'public.current_business_ids()'::regprocedure,
+        'public.is_admin()'::regprocedure
       )
       AND has_function_privilege('authenticated',p.oid,'EXECUTE')
   ) THEN RAISE EXCEPTION 'authenticated can execute an unapproved public-schema function'; END IF;
