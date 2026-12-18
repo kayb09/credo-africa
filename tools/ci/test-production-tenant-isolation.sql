@@ -16,6 +16,12 @@ INSERT INTO public.businesses (id, owner_id, business_name, business_type, locat
   ('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','Tenant A Shop','retail','Johannesburg',0),
   ('30000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002','Tenant B Shop','retail','Soweto',0);
 
+INSERT INTO public.inventory_items (
+  id, business_id, item_name, category, unit, opening_quantity, minimum_quantity, is_active
+) VALUES
+  ('40000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','Test Item A','ingredients','kg',0,3,true),
+  ('40000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000002','Test Item B','ingredients','kg',0,3,true);
+
 INSERT INTO public.revenue_entries (business_id, amount, entry_date, source) VALUES
   ('30000000-0000-4000-8000-000000000001',100,'2026-12-01','sales'),
   ('30000000-0000-4000-8000-000000000002',200,'2026-12-01','sales');
@@ -44,6 +50,68 @@ BEGIN
   IF visible_count <> 1 THEN RAISE EXCEPTION 'Tenant A can see % revenue rows; expected 1', visible_count; END IF;
   SELECT count(*) INTO visible_count FROM public.expense_entries;
   IF visible_count <> 1 THEN RAISE EXCEPTION 'Tenant A can see % expense rows; expected 1', visible_count; END IF;
+  SELECT count(*) INTO visible_count FROM public.inventory_items;
+  IF visible_count <> 1 THEN RAISE EXCEPTION 'Tenant A can see % stock items; expected 1', visible_count; END IF;
+  SELECT count(*) INTO visible_count FROM public.stock_balances;
+  IF visible_count <> 1 THEN RAISE EXCEPTION 'Tenant A can see % stock balance rows; expected 1', visible_count; END IF;
+
+  INSERT INTO public.purchase_records (
+    id,business_id,inventory_item_id,quantity,total_cost,supplier_name,purchase_date,client_request_id
+  ) VALUES (
+    '50000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000001',
+    5,100,'Test Supplier','2026-12-01',
+    '51000000-0000-4000-8000-000000000001'
+  );
+
+  INSERT INTO public.stock_movements (
+    id,business_id,inventory_item_id,movement_type,quantity_delta,movement_date,notes,client_request_id
+  ) VALUES (
+    '60000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000001',
+    'sale',-2,pg_catalog.now(),'Test sale',
+    '61000000-0000-4000-8000-000000000001'
+  );
+
+  INSERT INTO public.stock_snapshots (
+    id,business_id,inventory_item_id,counted_quantity,counted_at,notes,client_request_id
+  ) VALUES (
+    '70000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000001',
+    2,pg_catalog.now(),'Test physical count',
+    '71000000-0000-4000-8000-000000000001'
+  );
+  SET CONSTRAINTS ALL IMMEDIATE;
+
+  SELECT current_quantity INTO visible_count
+  FROM public.stock_balances
+  WHERE inventory_item_id='40000000-0000-4000-8000-000000000001';
+  IF visible_count <> 2 THEN RAISE EXCEPTION 'Stock ledger balance is %, expected 2', visible_count; END IF;
+
+  BEGIN
+    INSERT INTO public.inventory_items (business_id,item_name,unit,opening_quantity,minimum_quantity)
+    VALUES ('30000000-0000-4000-8000-000000000002','Unauthorized Item','unit',0,0);
+    RAISE EXCEPTION 'Cross-tenant inventory insert unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    UPDATE public.stock_movements SET notes='tampered'
+    WHERE id='60000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'Stock movement update unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    DELETE FROM public.purchase_records
+    WHERE id='50000000-0000-4000-8000-000000000001';
+    RAISE EXCEPTION 'Purchase record deletion unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
 
   BEGIN
     INSERT INTO public.revenue_entries (business_id, amount, entry_date, source)
@@ -119,6 +187,12 @@ BEGIN
   IF public.is_admin() THEN RAISE EXCEPTION 'Tenant B was incorrectly treated as an admin'; END IF;
   SELECT count(*) INTO visible_count FROM public.revenue_entries;
   IF visible_count <> 1 THEN RAISE EXCEPTION 'Tenant B can see % revenue rows; expected 1', visible_count; END IF;
+  SELECT count(*) INTO visible_count FROM public.inventory_items;
+  IF visible_count <> 1 THEN RAISE EXCEPTION 'Tenant B can see % stock items; expected 1', visible_count; END IF;
+  SELECT count(*) INTO visible_count FROM public.stock_balances;
+  IF visible_count <> 1 THEN RAISE EXCEPTION 'Tenant B can see % stock balance rows; expected 1', visible_count; END IF;
+  SELECT count(*) INTO visible_count FROM public.purchase_records;
+  IF visible_count <> 0 THEN RAISE EXCEPTION 'Tenant B can see another merchant purchase'; END IF;
 END
 $tenant_b$;
 
