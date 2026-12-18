@@ -141,6 +141,15 @@ BEGIN
     '30000000-0000-4000-8000-000000000001',125,'2026-12-02'
   );
   IF retry_id IS DISTINCT FROM entry_id THEN RAISE EXCEPTION 'Revenue retry did not return the original entry'; END IF;
+  BEGIN
+    PERFORM public.create_revenue_entry(
+      '52000000-0000-4000-8000-000000000001',
+      '30000000-0000-4000-8000-000000000001',130,'2026-12-02'
+    );
+    RAISE EXCEPTION 'Revenue idempotency key accepted a different payload';
+  EXCEPTION WHEN unique_violation THEN
+    NULL;
+  END;
 
   entry_id := public.create_expense_entry(
     '53000000-0000-4000-8000-000000000001',
