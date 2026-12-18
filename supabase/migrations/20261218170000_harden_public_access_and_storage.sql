@@ -53,6 +53,7 @@ AS $function$
   )
 $function$;
 
+REVOKE ALL ON FUNCTION app_private.is_app_admin() FROM PUBLIC, anon, service_role;
 GRANT USAGE ON SCHEMA app_private TO authenticated;
 GRANT EXECUTE ON FUNCTION app_private.is_app_admin() TO authenticated;
 
