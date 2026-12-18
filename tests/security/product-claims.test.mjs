@@ -22,7 +22,7 @@ test("public Credo claims describe the current product without promising loans o
   assert.match(landing, /rpc\('create_expense_entry'/);
   assert.match(landing, /Recent activity/);
   assert.match(landing, /not independently verified/);
-  assert.match(landing, /No credit score or lending decision is produced/);
+  assert.match(landing, /no credit score or lending decision is produced/i);
   assert.doesNotMatch(landing, /from\('revenue_entries'\)\.insert|from\('expense_entries'\)\.insert/);
 });
 
