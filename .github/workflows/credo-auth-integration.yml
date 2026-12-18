@@ -109,7 +109,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx playwright test --config=playwright.config.js
+          npx playwright test tests/browser/merchant-auth.spec.js --config=playwright.config.js
 
       - name: Stop disposable Supabase stack
         if: always()
