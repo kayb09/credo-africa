@@ -126,6 +126,22 @@ BEGIN
   ) THEN RAISE EXCEPTION 'Authenticated users can directly execute a stock trigger/helper function'; END IF;
 
   IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_attribute
+    WHERE attrelid='public.revenue_entries'::regclass AND attname='client_request_id' AND NOT attisdropped
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_attribute
+    WHERE attrelid='public.expense_entries'::regclass AND attname='client_request_id' AND NOT attisdropped
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_index
+    WHERE indexrelid=pg_catalog.to_regclass('public.revenue_entries_business_request_uidx')
+      AND indisunique AND indpred IS NOT NULL
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_index
+    WHERE indexrelid=pg_catalog.to_regclass('public.expense_entries_business_request_uidx')
+      AND indisunique AND indpred IS NOT NULL
+  ) THEN RAISE EXCEPTION 'Merchant activity request idempotency columns/indexes are missing'; END IF;
+
+  IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_attribute a
     WHERE a.attrelid='public.owners'::regclass AND a.attname='auth_user_id' AND NOT a.attisdropped
   ) OR NOT EXISTS (
@@ -231,12 +247,12 @@ BEGIN
   IF NOT has_function_privilege('authenticated','public.create_initial_merchant(uuid,text,text,text,text,integer)','EXECUTE')
      OR NOT has_function_privilege('authenticated','public.create_additional_business(uuid,text,text,text)','EXECUTE')
      OR NOT has_function_privilege('authenticated','public.sync_verified_owner_phone()','EXECUTE')
-     OR NOT has_function_privilege('authenticated','public.create_revenue_entry(uuid,numeric,date)','EXECUTE')
-     OR NOT has_function_privilege('authenticated','public.create_expense_entry(uuid,numeric,date,text,text)','EXECUTE')
-     OR has_function_privilege('anon','public.create_revenue_entry(uuid,numeric,date)','EXECUTE')
-     OR has_function_privilege('anon','public.create_expense_entry(uuid,numeric,date,text,text)','EXECUTE')
-     OR has_function_privilege('service_role','public.create_revenue_entry(uuid,numeric,date)','EXECUTE')
-     OR has_function_privilege('service_role','public.create_expense_entry(uuid,numeric,date,text,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.create_revenue_entry(uuid,uuid,numeric,date)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.create_expense_entry(uuid,uuid,numeric,date,text,text)','EXECUTE')
+     OR has_function_privilege('anon','public.create_revenue_entry(uuid,uuid,numeric,date)','EXECUTE')
+     OR has_function_privilege('anon','public.create_expense_entry(uuid,uuid,numeric,date,text,text)','EXECUTE')
+     OR has_function_privilege('service_role','public.create_revenue_entry(uuid,uuid,numeric,date)','EXECUTE')
+     OR has_function_privilege('service_role','public.create_expense_entry(uuid,uuid,numeric,date,text,text)','EXECUTE')
      OR NOT has_function_privilege('authenticated','public.current_business_ids()','EXECUTE')
      OR NOT has_function_privilege('authenticated','public.is_admin()','EXECUTE')
      OR has_function_privilege('anon','public.current_business_ids()','EXECUTE')
@@ -253,8 +269,8 @@ BEGIN
         'public.create_initial_merchant(uuid,text,text,text,text,integer)'::regprocedure,
         'public.create_additional_business(uuid,text,text,text)'::regprocedure,
         'public.sync_verified_owner_phone()'::regprocedure,
-        'public.create_revenue_entry(uuid,numeric,date)'::regprocedure,
-        'public.create_expense_entry(uuid,numeric,date,text,text)'::regprocedure,
+        'public.create_revenue_entry(uuid,uuid,numeric,date)'::regprocedure,
+        'public.create_expense_entry(uuid,uuid,numeric,date,text,text)'::regprocedure,
         'public.current_business_ids()'::regprocedure,
         'public.is_admin()'::regprocedure
       )
