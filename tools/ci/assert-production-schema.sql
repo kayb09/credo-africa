@@ -52,9 +52,33 @@ BEGIN
   IF NOT has_table_privilege('authenticated','public.owners','SELECT') OR NOT has_table_privilege('authenticated','public.businesses','SELECT')
      OR has_table_privilege('authenticated','public.owners','INSERT,UPDATE,DELETE') OR has_table_privilege('authenticated','public.businesses','INSERT,UPDATE,DELETE')
   THEN RAISE EXCEPTION 'authenticated must have SELECT only'; END IF;
-  IF NOT has_table_privilege('service_role','public.owners','SELECT') OR NOT has_table_privilege('service_role','public.businesses','SELECT')
-  THEN RAISE EXCEPTION 'service_role must have SELECT'; END IF;
-  -- Historical migrations leave ALL grants to service_role on these two tables; this CI assertion does not claim least privilege.
+  -- The WhatsApp service_role client receives only the columns and operations
+  -- currently used by the bot. It must not retain table-wide write privileges.
+  IF NOT has_column_privilege('service_role','public.owners','id','SELECT')
+     OR NOT has_column_privilege('service_role','public.owners','phone','SELECT')
+     OR NOT has_column_privilege('service_role','public.owners','phone','INSERT')
+     OR NOT has_column_privilege('service_role','public.owners','full_name','INSERT')
+     OR has_table_privilege('service_role','public.owners','INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+     OR has_column_privilege('service_role','public.owners','id','UPDATE')
+  THEN RAISE EXCEPTION 'service_role owners privileges exceed the WhatsApp bot column contract'; END IF;
+  IF NOT has_column_privilege('service_role','public.businesses','id','SELECT')
+     OR NOT has_column_privilege('service_role','public.businesses','owner_id','SELECT')
+     OR NOT has_column_privilege('service_role','public.businesses','business_name','SELECT')
+     OR NOT has_column_privilege('service_role','public.businesses','location','SELECT')
+     OR NOT has_column_privilege('service_role','public.businesses','monthly_revenue','SELECT')
+     OR NOT has_column_privilege('service_role','public.businesses','created_at','SELECT')
+     OR NOT has_column_privilege('service_role','public.businesses','owner_id','INSERT')
+     OR NOT has_column_privilege('service_role','public.businesses','business_name','INSERT')
+     OR NOT has_column_privilege('service_role','public.businesses','business_type','INSERT')
+     OR NOT has_column_privilege('service_role','public.businesses','location','INSERT')
+     OR NOT has_column_privilege('service_role','public.businesses','monthly_revenue','INSERT')
+     OR NOT has_column_privilege('service_role','public.businesses','age_years','INSERT')
+     OR NOT has_column_privilege('service_role','public.businesses','employee_count','INSERT')
+     OR NOT has_column_privilege('service_role','public.businesses','has_bank_account','INSERT')
+     OR NOT has_column_privilege('service_role','public.businesses','monthly_revenue','UPDATE')
+     OR has_column_privilege('service_role','public.businesses','business_name','UPDATE')
+     OR has_table_privilege('service_role','public.businesses','INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+  THEN RAISE EXCEPTION 'service_role businesses privileges exceed the WhatsApp bot column contract'; END IF;
 
   IF has_schema_privilege('anon','app_private','USAGE') OR has_schema_privilege('authenticated','app_private','USAGE') OR has_schema_privilege('service_role','app_private','USAGE')
   THEN RAISE EXCEPTION 'app_private must not be usable by anon, authenticated, or service_role'; END IF;

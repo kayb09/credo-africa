@@ -2,6 +2,13 @@ name: Production migration chain local validation
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - credo-merchant-identity-v1
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/config.toml'
+      - 'tools/ci/assert-production-schema.sql'
   pull_request:
     branches:
       - credo-merchant-identity-v1
