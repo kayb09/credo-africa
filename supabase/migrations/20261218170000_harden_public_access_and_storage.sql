@@ -10,9 +10,8 @@ BEGIN
   END IF;
   IF pg_catalog.to_regclass('auth.users') IS NULL
      OR pg_catalog.to_regprocedure('auth.uid()') IS NULL
-     OR pg_catalog.to_regclass('storage.objects') IS NULL
-     OR pg_catalog.to_regclass('storage.buckets') IS NULL THEN
-    RAISE EXCEPTION 'Supabase Auth and Storage objects are required';
+ THEN
+    RAISE EXCEPTION 'Supabase Auth objects are required';
   END IF;
   IF EXISTS (
     SELECT 1 FROM unnest(ARRAY[
@@ -278,22 +277,9 @@ GRANT EXECUTE ON FUNCTION public.create_initial_merchant(uuid, text, text, text,
 GRANT EXECUTE ON FUNCTION public.create_additional_business(uuid, text, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.sync_verified_owner_phone() TO authenticated;
 
--- Client-side verification uploads remain disabled until a separately reviewed consent flow exists.
-DROP POLICY IF EXISTS "Allow anon upload to verifications" ON storage.objects;
-ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
-REVOKE ALL PRIVILEGES ON TABLE storage.objects FROM PUBLIC, anon, authenticated;
-REVOKE ALL PRIVILEGES ON TABLE storage.buckets FROM PUBLIC, anon, authenticated;
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES (
-  'verifications',
-  'verifications',
-  false,
-  8388608,
-  ARRAY['image/jpeg','image/png','image/webp']
-)
-ON CONFLICT (id) DO UPDATE
-SET public = false,
-    file_size_limit = EXCLUDED.file_size_limit,
-    allowed_mime_types = EXCLUDED.allowed_mime_types;
+-- Storage tables are owned by the Supabase Storage operator role, not the
+-- postgres migration role in this environment. Do not attempt to alter their
+-- RLS or ACLs here. WhatsApp image/receipt uploads are paused in the app branch;
+-- bucket visibility and existing object access remain a separate operator-owned gate.
 
 COMMIT;
