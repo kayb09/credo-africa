@@ -172,8 +172,7 @@ serve(async (req) => {
         monthly_revenue: 0, age_years: data.yearsOperating, employee_count: 1, has_bank_account: false, owner_id: newOwner.id
       }).select("id").single()
       if (businessError || !newBiz) {
-        await supabase.from("owners").delete().eq("id", newOwner.id)
-        return reply("We could not safely finish your business profile. Contact Credo support before trying again.")
+        return reply("Your owner profile was created, but the business profile did not finish. Do not retry or create another account. Contact Credo support so the existing profile can be reviewed.")
       }
       await supabase.from("activity_history").insert({ business_id: newBiz.id, activity_type: "onboarding_completed", metadata: { phone } })
       await supabase.from("bot_sessions").delete().eq("phone", phone)
