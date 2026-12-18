@@ -1,4 +1,4 @@
-﻿BEGIN;
+BEGIN;
 
 -- The WhatsApp Edge Function is the only current direct service_role client
 -- of these identity tables. Preserve only the observed column operations.
