@@ -657,8 +657,19 @@ function MerchantPortal({ session, onSignOut }) {
   const [businessLocation, setBusinessLocation] = useState('');
   const [adding, setAdding] = useState(false);
   const [portalError, setPortalError] = useState('');
+  const [selectedBusinessId, setSelectedBusinessId] = useState('');
+  const [activityReloadKey, setActivityReloadKey] = useState(0);
+  const [activity, setActivity] = useState({status:'idle',sales:[],expenses:[],salesCount:0,expenseCount:0});
+  const [entryType, setEntryType] = useState('sale');
+  const [entryAmount, setEntryAmount] = useState('');
+  const [entryDate, setEntryDate] = useState(new Date().toISOString().slice(0,10));
+  const [expenseCategory, setExpenseCategory] = useState('stock');
+  const [expenseNotes, setExpenseNotes] = useState('');
+  const [savingEntry, setSavingEntry] = useState(false);
+  const [activityError, setActivityError] = useState('');
   const addLock = useRef(false);
   const addRequestId = useRef(null);
+  const entryLock = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -688,7 +699,11 @@ function MerchantPortal({ session, onSignOut }) {
           .eq('owner_id', ownerResult.data.id)
           .order('created_at',{ascending:true});
         if (businessResult.error) throw businessResult.error;
-        if (active) setContext({status:'ready',owner:ownerResult.data,businesses:businessResult.data||[]});
+        const businesses = businessResult.data || [];
+        if (active) {
+          setContext({status:'ready',owner:ownerResult.data,businesses});
+          setSelectedBusinessId(current => businesses.some(b=>b.id===current) ? current : (businesses[0]?.id || ''));
+        }
       } catch (_) {
         if (active) setContext({status:'error'});
       }
@@ -696,6 +711,39 @@ function MerchantPortal({ session, onSignOut }) {
     load();
     return () => { active = false; };
   }, [session.user.id, session.user.phone, session.user.phone_confirmed_at, reloadKey]);
+
+  useEffect(() => {
+    if (context.status !== 'ready' || !selectedBusinessId) {
+      setActivity({status:'idle',sales:[],expenses:[],salesCount:0,expenseCount:0});
+      return;
+    }
+    let active = true;
+    const loadActivity = async () => {
+      setActivity(current => ({...current,status:'loading'}));
+      setActivityError('');
+      try {
+        const [salesResult, expenseResult] = await Promise.all([
+          supabaseClient.from('revenue_entries').select('id,amount,entry_date,source,created_at',{count:'exact'})
+            .eq('business_id',selectedBusinessId).order('created_at',{ascending:false}).limit(10),
+          supabaseClient.from('expense_entries').select('id,amount,expense_date,category,notes,created_at',{count:'exact'})
+            .eq('business_id',selectedBusinessId).order('created_at',{ascending:false}).limit(10)
+        ]);
+        if (salesResult.error) throw salesResult.error;
+        if (expenseResult.error) throw expenseResult.error;
+        if (active) setActivity({
+          status:'ready', sales:salesResult.data||[], expenses:expenseResult.data||[],
+          salesCount:salesResult.count||0, expenseCount:expenseResult.count||0
+        });
+      } catch (_) {
+        if (active) {
+          setActivity({status:'error',sales:[],expenses:[],salesCount:0,expenseCount:0});
+          setActivityError('Credo could not load this business activity. Retry without creating a new account.');
+        }
+      }
+    };
+    loadActivity();
+    return () => { active = false; };
+  }, [context.status, selectedBusinessId, activityReloadKey]);
 
   const addBusiness = async (event) => {
     event.preventDefault();
@@ -723,6 +771,38 @@ function MerchantPortal({ session, onSignOut }) {
     }
   };
 
+  const saveActivity = async (event) => {
+    event.preventDefault();
+    if (entryLock.current || !selectedBusinessId) return;
+    const amount = Number(entryAmount);
+    if (!Number.isFinite(amount) || amount <= 0 || !entryDate) {
+      setActivityError('Enter a valid amount greater than zero and a date.');
+      return;
+    }
+    entryLock.current = true;
+    setSavingEntry(true);
+    setActivityError('');
+    try {
+      const result = entryType === 'sale'
+        ? await supabaseClient.rpc('create_revenue_entry', {
+            p_business_id:selectedBusinessId, p_amount:amount, p_entry_date:entryDate
+          })
+        : await supabaseClient.rpc('create_expense_entry', {
+            p_business_id:selectedBusinessId, p_amount:amount, p_expense_date:entryDate,
+            p_category:expenseCategory, p_notes:expenseNotes.trim()||null
+          });
+      if (result.error) throw result.error;
+      setEntryAmount('');
+      setExpenseNotes('');
+      setActivityReloadKey(value=>value+1);
+    } catch (_) {
+      setActivityError('The entry was not saved. Check the business selection and details, then retry.');
+    } finally {
+      entryLock.current = false;
+      setSavingEntry(false);
+    }
+  };
+
   const signOut = async () => {
     const result = await CredoIdentityAuth.signOut(supabaseClient);
     if (result.error) setPortalError(CredoIdentityAuth.friendlyAuthError(result.error));
@@ -731,6 +811,12 @@ function MerchantPortal({ session, onSignOut }) {
       onSignOut();
     }
   };
+
+  const formatMoney = (value) => new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(Number(value)||0);
+  const recentRows = [
+    ...activity.sales.map(item=>({id:item.id,kind:'Sale',date:item.entry_date,created:item.created_at,amount:Number(item.amount),detail:'Business sale'})),
+    ...activity.expenses.map(item=>({id:item.id,kind:'Expense',date:item.expense_date,created:item.created_at,amount:Number(item.amount),detail:item.category||'Business expense'}))
+  ].sort((a,b)=>String(b.created||b.date).localeCompare(String(a.created||a.date))).slice(0,15);
 
   if (context.status==='loading') return <div style={{padding:'6rem 1rem',textAlign:'center',color:C.muted}}>Restoring your secure session…</div>;
   if (context.status==='onboarding') return <MerchantOnboarding session={session} onComplete={()=>setReloadKey(value=>value+1)} onSignOut={signOut} />;
@@ -741,9 +827,46 @@ function MerchantPortal({ session, onSignOut }) {
     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><CredoLogo size={36} showTagline/><button onClick={signOut} style={secondaryBtn}>Sign out</button></div>
     <div className="card" style={{marginTop:'1.5rem'}}>
       <h1 style={{fontFamily:'DM Serif Display',fontSize:'1.8rem'}}>Welcome, {context.owner.full_name}</h1>
-      <p style={{color:C.muted,fontSize:13,marginTop:8}}>Signed in with your verified Credo account. No trust score or verification outcome is being generated by this Stage 2 profile.</p>
+      <p style={{color:C.muted,fontSize:13,marginTop:8}}>Manage your business profile and record everyday sales and expenses. These entries are merchant-submitted and are not independently verified.</p>
       {context.owner.phone && <p style={{color:C.muted,fontSize:13,marginTop:6}}>Verified phone on file.</p>}
-      <h2 style={{fontFamily:'DM Serif Display',fontSize:'1.3rem',marginTop:24,marginBottom:12}}>Your businesses</h2>
+      <h2 style={{fontFamily:'DM Serif Display',fontSize:'1.3rem',marginTop:24,marginBottom:12}}>Business activity</h2>
+      {context.businesses.length===0 ? <p style={{color:C.muted}}>Add a business profile before recording activity.</p> : <>
+        {context.businesses.length>1 && <select value={selectedBusinessId} onChange={e=>setSelectedBusinessId(e.target.value)} style={inputStyle}>
+          {context.businesses.map(b=><option key={b.id} value={b.id}>{b.business_name}</option>)}
+        </select>}
+        {context.businesses.length===1 && <p style={{color:C.muted,fontSize:13,marginBottom:10}}>{context.businesses[0].business_name}</p>}
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(140px,1fr))',gap:10,margin:'12px 0 18px'}}>
+          {[{label:'Sales records',value:activity.salesCount},{label:'Expense records',value:activity.expenseCount}].map(item=><div key={item.label} style={{padding:14,border:`1px solid ${C.border}`,borderRadius:8}}><div style={{fontSize:12,color:C.muted}}>{item.label}</div><strong style={{fontSize:22}}>{item.value}</strong></div>)}
+        </div>
+        <form onSubmit={saveActivity} style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:10,alignItems:'end',padding:14,border:`1px solid ${C.border}`,borderRadius:8}}>
+          <label style={{display:'grid',gap:6,fontSize:12,color:C.muted}}>Entry type
+            <select value={entryType} onChange={e=>setEntryType(e.target.value)} style={inputStyle} disabled={savingEntry}><option value="sale">Sale</option><option value="expense">Expense</option></select>
+          </label>
+          <label style={{display:'grid',gap:6,fontSize:12,color:C.muted}}>Amount (ZAR)
+            <input type="number" min="0.01" step="0.01" required placeholder="0.00" value={entryAmount} onChange={e=>setEntryAmount(e.target.value)} style={inputStyle} disabled={savingEntry}/>
+          </label>
+          <label style={{display:'grid',gap:6,fontSize:12,color:C.muted}}>Date
+            <input type="date" required value={entryDate} onChange={e=>setEntryDate(e.target.value)} style={inputStyle} disabled={savingEntry}/>
+          </label>
+          {entryType==='expense' && <label style={{display:'grid',gap:6,fontSize:12,color:C.muted}}>Expense category
+            <select value={expenseCategory} onChange={e=>setExpenseCategory(e.target.value)} style={inputStyle} disabled={savingEntry}><option value="stock">Stock</option><option value="rent">Rent</option><option value="transport">Transport</option><option value="utilities">Utilities</option><option value="other">Other</option></select>
+          </label>}
+          {entryType==='expense' && <label style={{display:'grid',gap:6,fontSize:12,color:C.muted}}>Notes (optional)
+            <input maxLength={500} value={expenseNotes} onChange={e=>setExpenseNotes(e.target.value)} placeholder="Short description" style={inputStyle} disabled={savingEntry}/>
+          </label>}
+          <button type="submit" disabled={savingEntry} style={{...primaryBtn,opacity:savingEntry?0.65:1}}>{savingEntry?'Saving…':'Save activity'}</button>
+        </form>
+        {activityError&&<p role="alert" style={{color:C.red,fontSize:13,marginTop:10}}>{activityError}</p>}
+        <h3 style={{fontSize:15,marginTop:22,marginBottom:10}}>Recent activity</h3>
+        {activity.status==='loading' ? <p style={{color:C.muted,fontSize:13}}>Loading activity…</p> : activity.status==='error' ? <button onClick={()=>setActivityReloadKey(v=>v+1)} style={secondaryBtn}>Retry activity</button> : recentRows.length===0 ? <p style={{color:C.muted,fontSize:13}}>No activity has been recorded for this business yet.</p> : <div style={{display:'grid',gap:8}}>
+          {recentRows.map(row=><div key={row.kind+'-'+row.id} style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,padding:'10px 0',borderBottom:`1px solid ${C.border}`}}>
+            <div><strong style={{fontSize:13}}>{row.kind} · {row.detail}</strong><div style={{fontSize:12,color:C.muted,marginTop:3}}>{row.date}</div></div>
+            <strong style={{fontSize:14,color:row.kind==='Sale'?C.green:C.text}}>{row.kind==='Sale'?'+':'−'}{formatMoney(row.amount)}</strong>
+          </div>)}
+        </div>}
+        <p style={{color:C.muted,fontSize:12,marginTop:12}}>Only the latest 15 entries are shown here. Records are submitted by the merchant; no credit score or lending decision is produced.</p>
+      </>}
+      <h2 style={{fontFamily:'DM Serif Display',fontSize:'1.2rem',marginTop:28,marginBottom:10}}>Your businesses</h2>
       {context.businesses.length===0?<p style={{color:C.muted}}>No business profiles are available.</p>:<div style={{display:'grid',gap:10}}>
         {context.businesses.map(b=><div key={b.id} style={{padding:14,border:`1px solid ${C.border}`,borderRadius:8}}><strong>{b.business_name}</strong><p style={{color:C.muted,fontSize:13,marginTop:5}}>{[b.business_type,b.location].filter(Boolean).join(' · ')||'Business details'}</p></div>)}
       </div>}
