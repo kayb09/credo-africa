@@ -18,6 +18,10 @@ test("public Credo claims describe the current product without promising loans o
   assert.match(landing, /does not currently declare full POPIA compliance/);
   assert.match(landing, /Privacy Notice \(Under Review\)/);
   assert.match(landing, /Data Protection Status/);
+  assert.match(landing, /supplier names, purchase quantities and costs, physical counts/);
+  assert.match(landing, /Image and receipt uploads are paused in this branch/);
+  assert.match(landing, /Sales entries do not automatically reduce stock quantities/);
+  assert.match(landing, /A purchase updates stock quantities but does not automatically create an expense entry/);
   assert.match(landing, /rpc\('create_revenue_entry'/);
   assert.match(landing, /rpc\('create_expense_entry'/);
   assert.match(landing, /p_request_id:activityRequestId\.current/);
