@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
-import { authenticateTwilioWebhook, fetchTwilioMedia, escapeXml } from "./security.mjs"
+import { authenticateTwilioWebhook, escapeXml } from "./security.mjs"
 
 const supabaseUrl = "https://mfvhurvsgnzltkwvmoki.supabase.co"
 const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
@@ -71,23 +71,7 @@ serve(async (req) => {
   }
 
   if (lowerBody === "receipt") {
-    if (numMedia === 0) return reply("Please attach a photo of the receipt after sending RECEIPT.")
-    const { data: ownerData } = await supabase.from("owners").select("id").eq("phone", phone).single()
-    const { data: business } = await supabase.from("businesses").select("id").eq("owner_id", ownerData?.id).single()
-    if (!business) return reply("Complete onboarding first. Reply ONBOARD.")
-    const receiptUrl = form.get("MediaUrl0")?.toString()
-    if (!receiptUrl) return reply("Could not process image. Try again.")
-    if (twilioSid && twilioToken) {
-      const blob = await fetchTwilioMedia(receiptUrl, { accountSid: twilioSid, authToken: twilioToken, maxBytes: 8 * 1024 * 1024 })
-      const fileName = `${phone}_receipt_${Date.now()}.jpg`
-      await supabase.storage.from("verifications").upload(`supplier/${fileName}`, blob)
-      await supabase.from("supplier_records").insert({ business_id: business.id, receipt_image_path: `supplier/${fileName}`, purchase_date: new Date().toISOString().split('T')[0] })
-      await supabase.from("activity_history").insert({ business_id: business.id, activity_type: 'receipt_uploaded', metadata: { file: fileName } })
-      return reply("✅ Receipt saved. The receipt has been added to your business activity record.")
-    } else {
-      await supabase.from("supplier_records").insert({ business_id: business.id, receipt_image_path: receiptUrl, purchase_date: new Date().toISOString().split('T')[0] })
-      return reply("✅ Receipt logged. (Image stored via Twilio)")
-    }
+    return reply("Photo receipt uploads are temporarily paused while Credo completes its consent and data-retention controls. You can still record the amount with EXPENSE 500 stock or STOCK 2000.")
   }
 
   if (lowerBody.startsWith("expense")) {
@@ -136,6 +120,11 @@ serve(async (req) => {
   const step = session.step
   const data = session.data || {}
 
+  if (session.step >= 6 && session.step <= 9) {
+    await supabase.from("bot_sessions").update({ step: 10 }).eq("phone", phone)
+    return reply("Photo and receipt uploads are temporarily paused while Credo completes its consent and data-retention controls. Reply SKIP to create your basic profile.")
+  }
+
   if (lowerBody === "onboard") {
     await supabase.from("bot_sessions").delete().eq("phone", phone)
     await supabase.from("bot_sessions").insert({ phone, step: 1, data: {} })
@@ -167,85 +156,28 @@ serve(async (req) => {
       return reply("How many years have you been operating?")
     case 5: {
       const yrs = parseInt(body)
-      if (isNaN(yrs)) return reply("Just the number please.")
+      if (isNaN(yrs) || yrs < 0 || yrs > 100) return reply("Enter the number of years, from 0 to 100.")
       data.yearsOperating = yrs
-      await supabase.from("bot_sessions").update({ step: 6, data }).eq("phone", phone)
-      return reply("📸 Upload a photo of your ID or passport.")
-    }
-    case 6: {
-      if (numMedia === 0) return reply("Please send a photo of your ID.")
-      const idUrl = form.get("MediaUrl0")?.toString()
-      if (!idUrl) return reply("Could not process image. Try again.")
-      if (twilioSid && twilioToken) {
-        const blob = await fetchTwilioMedia(idUrl, { accountSid: twilioSid, authToken: twilioToken, maxBytes: 8 * 1024 * 1024 })
-        await supabase.storage.from("verifications").upload(`identity/${phone}_id_${Date.now()}.jpg`, blob)
-      }
-      data.idPath = `identity/${phone}_id_${Date.now()}.jpg`
-      await supabase.from("bot_sessions").update({ step: 7, data }).eq("phone", phone)
-      return reply("✅ ID received. Now take a selfie holding your ID.")
-    }
-    case 7: {
-      if (numMedia === 0) return reply("Send a selfie with your ID.")
-      const selfieUrl = form.get("MediaUrl0")?.toString()
-      if (!selfieUrl) return reply("Could not process image.")
-      if (twilioSid && twilioToken) {
-        const sblob = await fetchTwilioMedia(selfieUrl, { accountSid: twilioSid, authToken: twilioToken, maxBytes: 8 * 1024 * 1024 })
-        await supabase.storage.from("verifications").upload(`identity/${phone}_selfie_${Date.now()}.jpg`, sblob)
-      }
-      data.selfiePath = `identity/${phone}_selfie_${Date.now()}.jpg`
-      await supabase.from("bot_sessions").update({ step: 8, data }).eq("phone", phone)
-      return reply("👍 Selfie saved. Now a photo of your stall or shop.")
-    }
-    case 8: {
-      if (numMedia === 0) return reply("Send a photo of your stall.")
-      const stallUrl = form.get("MediaUrl0")?.toString()
-      if (!stallUrl) return reply("Could not process image.")
-      if (twilioSid && twilioToken) {
-        const stblob = await fetchTwilioMedia(stallUrl, { accountSid: twilioSid, authToken: twilioToken, maxBytes: 8 * 1024 * 1024 })
-        await supabase.storage.from("verifications").upload(`business/${phone}_stall_${Date.now()}.jpg`, stblob)
-      }
-      data.stallPath = `business/${phone}_stall_${Date.now()}.jpg`
-      await supabase.from("bot_sessions").update({ step: 9, data }).eq("phone", phone)
-      return reply("📸 Finally, a photo of you at the stall.")
-    }
-    case 9: {
-      if (numMedia === 0) return reply("Send a photo of you at your stall.")
-      const vendorUrl = form.get("MediaUrl0")?.toString()
-      if (!vendorUrl) return reply("Could not process image.")
-      if (twilioSid && twilioToken) {
-        const vblob = await fetchTwilioMedia(vendorUrl, { accountSid: twilioSid, authToken: twilioToken, maxBytes: 8 * 1024 * 1024 })
-        await supabase.storage.from("verifications").upload(`business/${phone}_vendor_${Date.now()}.jpg`, vblob)
-      }
-      data.vendorPath = `business/${phone}_vendor_${Date.now()}.jpg`
       await supabase.from("bot_sessions").update({ step: 10, data }).eq("phone", phone)
-      return reply("Almost there! If you have receipts, send them now (one or more). Otherwise, reply SKIP.")
+      return reply("Thank you. For now, Credo is collecting only your basic business profile. ID documents, selfies, stall photos and receipt images are paused while consent and data-retention controls are completed. Reply SKIP to create your basic profile.")
     }
     case 10: {
-      if (lowerBody === "skip" || numMedia === 0) {
-        const { data: newOwner } = await supabase.from("owners").insert({ phone, full_name: data.fullName }).select("id").single()
-        const { data: newBiz } = await supabase.from("businesses").insert({
-          business_name: data.businessName, business_type: data.category, location: data.location,
-          monthly_revenue: 0, age_years: data.yearsOperating, employee_count: 1, has_bank_account: false, owner_id: newOwner.id
-        }).select("id").single()
-        await supabase.from("activity_history").insert({ business_id: newBiz.id, activity_type: 'onboarding_completed', metadata: { phone } })
-        await supabase.from("bot_sessions").delete().eq("phone", phone)
-        return reply("✅ Your basic Credo business profile is ready. Send SALES, WEEKLY, EXPENSE or STOCK to record activity. Reply STATUS for a summary.")
+      if (lowerBody !== "skip" || numMedia > 0) {
+        return reply("Photo and receipt uploads are temporarily paused. Reply SKIP to create your basic profile without uploading images.")
       }
-      for (let i = 0; i < numMedia; i++) {
-        const recUrl = form.get(`MediaUrl${i}`)?.toString()
-        if (recUrl && twilioSid && twilioToken) {
-          const recBlob = await fetchTwilioMedia(recUrl, { accountSid: twilioSid, authToken: twilioToken, maxBytes: 8 * 1024 * 1024 })
-          await supabase.storage.from("verifications").upload(`supplier/${phone}_receipt_${Date.now()}_${i}.jpg`, recBlob)
-        }
-      }
-      const { data: newOwner2 } = await supabase.from("owners").insert({ phone, full_name: data.fullName }).select("id").single()
-      const { data: newBiz2 } = await supabase.from("businesses").insert({
+      const { data: newOwner, error: ownerError } = await supabase.from("owners").insert({ phone, full_name: data.fullName }).select("id").single()
+      if (ownerError || !newOwner) return reply("We could not safely create your owner profile. Contact Credo support before trying again.")
+      const { data: newBiz, error: businessError } = await supabase.from("businesses").insert({
         business_name: data.businessName, business_type: data.category, location: data.location,
-        monthly_revenue: 0, age_years: data.yearsOperating, employee_count: 1, has_bank_account: false, owner_id: newOwner2.id
+        monthly_revenue: 0, age_years: data.yearsOperating, employee_count: 1, has_bank_account: false, owner_id: newOwner.id
       }).select("id").single()
-      await supabase.from("activity_history").insert({ business_id: newBiz2.id, activity_type: 'onboarding_completed', metadata: { phone } })
+      if (businessError || !newBiz) {
+        await supabase.from("owners").delete().eq("id", newOwner.id)
+        return reply("We could not safely finish your business profile. Contact Credo support before trying again.")
+      }
+      await supabase.from("activity_history").insert({ business_id: newBiz.id, activity_type: "onboarding_completed", metadata: { phone } })
       await supabase.from("bot_sessions").delete().eq("phone", phone)
-      return reply("✅ Your basic Credo business profile is ready. Reply STATUS for an activity summary.")
+      return reply("Your basic Credo business profile is ready. Send SALES, WEEKLY, EXPENSE or STOCK to record activity. Reply STATUS for a summary.")
     }
     default:
       return reply("I didn't understand. Reply HELP for options.")
