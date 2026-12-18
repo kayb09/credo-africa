@@ -273,7 +273,7 @@ CREATE POLICY trust_signals_select_own_or_admin
     )
   );
 
-GRANT EXECUTE ON FUNCTION public.create_initial_merchant(uuid, text, text, text, text, integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.create_initial_merchant(uuid, text, text, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.create_additional_business(uuid, text, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.sync_verified_owner_phone() TO authenticated;
 
