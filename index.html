@@ -1053,7 +1053,7 @@ function MerchantStockPanel({ businessId }) {
     try {
       const result=await supabaseClient.from('stock_movements').insert({business_id:businessId,inventory_item_id:movementItemId,movement_type:movementType,quantity_delta:delta,movement_date:movementDateTime,notes,client_request_id:requestId}).select('id').single();
       if (result.error) {
-        if (result.error.code==='23505') await reconcile('stock_movements',requestId,row=>row.inventory_item_id===movementItemId && row.movement_type===movementType && Number(row.quantity_delta)===delta && row.movement_date===movementDateTime && row.notes===notes);
+        if (result.error.code==='23505') await reconcile('stock_movements',requestId,row=>row.inventory_item_id===movementItemId && row.movement_type===movementType && Number(row.quantity_delta)===delta && new Date(row.movement_date).getTime()===new Date(movementDateTime).getTime() && row.notes===notes);
         else throw result.error;
       }
       movementRequestId.current=null; movementRequestSignature.current=null;
@@ -1075,7 +1075,7 @@ function MerchantStockPanel({ businessId }) {
     try {
       const result=await supabaseClient.from('stock_snapshots').insert({business_id:businessId,inventory_item_id:countItemId,counted_quantity:quantity,counted_at:countedAt,notes,client_request_id:requestId}).select('id').single();
       if (result.error) {
-        if (result.error.code==='23505') await reconcile('stock_snapshots',requestId,row=>row.inventory_item_id===countItemId && Number(row.counted_quantity)===quantity && row.counted_at===countedAt && row.notes===notes);
+        if (result.error.code==='23505') await reconcile('stock_snapshots',requestId,row=>row.inventory_item_id===countItemId && Number(row.counted_quantity)===quantity && new Date(row.counted_at).getTime()===new Date(countedAt).getTime() && row.notes===notes);
         else throw result.error;
       }
       countRequestId.current=null; countRequestSignature.current=null;
