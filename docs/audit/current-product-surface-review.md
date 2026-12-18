@@ -47,6 +47,15 @@ The privacy notice and terms are marked under review. The former data-compliance
 5. Complete the merchant web workflow for activity records and stock/purchasing with tenant-isolation and evidence-quality tests.
 6. Run end-to-end tests using synthetic test merchants, then prepare a truthful investor walkthrough.
 
+
+## Root migration security work
+
+A new additive root migration, `20261218170000_harden_public_access_and_storage.sql`, is being validated in isolated local Supabase CI. It removes legacy anonymous policies, enables RLS across the nine application tables, applies owner-scoped authenticated policies, revokes anonymous/public execution on public-schema RPCs, and grants authenticated execution only to the three current merchant RPCs. It also creates an empty private admin registry and a narrowly scoped admin-check function. It does not update or delete merchant rows.
+
+The migration intentionally does not change Storage ACLs or bucket visibility: the `postgres` migration role in the isolated Supabase environment is not the owner of `storage.objects`. Existing object visibility and Storage-owner privileges therefore remain a separate security gate. Image and receipt uploads are paused in this branch while that review and the consent work are completed.
+
+The separate `supabase_admin` default-privilege draft is also not applied by this migration because the migration role cannot alter another role's defaults. The current repository schema snapshot shows postgres-owned defaults; any `supabase_admin`-owned public-schema defaults must be checked and handled by the authorized role owner if present.
+
 ## Deployment status
 
 All changes described here are branch-only. They have not been merged into `main`, deployed to Vercel or Supabase, or applied to hosted merchant data. A passing CI run does not certify legal compliance or production readiness.
