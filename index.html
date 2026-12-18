@@ -127,11 +127,11 @@ function PrivacyPage() {
       <h2>1. Information currently processed</h2>
       <ul>
         <li><strong>Web account and profile:</strong> sign-in email or phone handled through Supabase Auth, full name, business name, business category, trading location and years operating.</li>
-        <li><strong>WhatsApp activity:</strong> WhatsApp phone number, business details, sales and weekly sales amounts, expense and stock amounts, dates and categories. Image and receipt uploads are paused in this branch pending consent and retention controls.</li>
+        <li><strong>Business activity across web and WhatsApp:</strong> sales and weekly sales amounts, expenses, inventory item names and categories, stock quantities and movements, supplier names, purchase quantities and costs, physical counts, variances, dates and notes. WhatsApp phone number is also processed for the messaging service. Image and receipt uploads are paused in this branch pending consent and retention controls.</li>
         <li><strong>WhatsApp images:</strong> earlier versions of the WhatsApp bot requested an ID or passport image, a selfie holding the document, stall/shop and owner-at-stall photos, and optional supplier receipt images. The current branch pauses image and receipt uploads while consent and retention controls are completed.</li>
       </ul>
       <h2>2. Why information is used</h2>
-      <p>Information is used to create and manage accounts and business profiles, record merchant-submitted business activity, operate the current service and maintain security. Merchant-submitted records are not independently verified merely because they are recorded. The current web release does not generate a validated trust score or make lending decisions.</p>
+      <p>Information is used to create and manage accounts and business profiles, record merchant-submitted sales, expenses, stock, supplier purchases and physical counts, operate the current service and maintain security. Merchant-submitted records are not independently verified merely because they are recorded. The current web release does not generate a validated trust score or make lending decisions.</p>
       <h2>3. Consent and lawful basis</h2>
       <p>Credo is formalising a versioned consent process for its web and WhatsApp channels. Do not submit identity documents, selfies or other sensitive images until Credo has presented the approved notice and consent process. Use of the service must not be treated as consent to future institutional sharing.</p>
       <h2>4. Retention and deletion</h2>
@@ -155,7 +155,7 @@ function TermsPage() {
       <p>These draft terms describe the current Credo service operated by K2026333209 T/a Credo Africa (Pty) Ltd, Reg No. K2026/333209/07. Contact: <a href="mailto:credoafricaidentity@gmail.com">credoafricaidentity@gmail.com</a>.</p>
       <h2>1. Eligibility</h2><p>The current service is intended for adults who own or operate a business in South Africa.</p>
       <h2>2. Account and information</h2><p>You are responsible for providing accurate information and protecting access to your account. Do not submit another person\'s identity documents or business records without authority.</p>
-      <h2>3. What Credo currently provides</h2><p>Credo provides account access, basic business profiles, web-based sales and expense entry, and WhatsApp-based business activity recording. Merchant-submitted records are not independently verified merely because they are recorded. The current release does not generate a validated trust score, make credit decisions, lend money or guarantee access to finance.</p>
+      <h2>3. What Credo currently provides</h2><p>Credo provides account access, basic business profiles, web-based sales and expense entry, inventory and stock management, supplier-purchase recording and physical counts, plus WhatsApp-based business activity recording. Merchant-submitted records are not independently verified merely because they are recorded. The current release does not generate a validated trust score, make credit decisions, lend money or guarantee access to finance.</p>
       <h2>4. Data and privacy</h2><p>Use of the service is subject to the <a href="#privacy">Privacy Notice</a>. The privacy notice, consent flow and retention controls are under review. Do not submit sensitive images until the approved notice and consent process is presented.</p>
       <h2>5. Acceptable use</h2><p>Do not impersonate another person, submit information you are not authorised to provide, interfere with the service or attempt to access another merchant\'s information.</p>
       <h2>6. Service status</h2><p>Credo is in development and controlled testing. Features may be changed, limited or withdrawn while they are validated. No lending, payment or insurance product is offered by these terms.</p>
@@ -174,7 +174,7 @@ function DataCompliancePage() {
       <ul>
         <li>Web account creation and sign-in using supported email, phone and Google Auth methods.</li>
         <li>Basic owner and business profile fields.</li>
-        <li>Web and WhatsApp recording of merchant-submitted sales, weekly sales, expenses and stock spending.</li>
+        <li>Web and WhatsApp recording of merchant-submitted sales, weekly sales, expenses, inventory, supplier purchases, stock movements and physical counts.</li>
         <li>Earlier versions of WhatsApp onboarding requested identity-document and selfie images, business photos and receipt images. The current branch pauses image and receipt uploads pending consent and retention controls.</li>
       </ul>
       <h2>Open data-protection work</h2>
@@ -214,7 +214,7 @@ function PublicLanding({ onStartOnboarding }) {
             A stronger business<br/><span style={{color:C.green}}>record of your work</span><br/>for Africa's informal economy
           </h1>
           <p style={{fontSize:'1.1rem',color:C.muted,maxWidth:560,margin:'0 auto 2.5rem',lineHeight:1.75}}>
-            Credo is building a clearer record of business activity for informal merchants. The current web app supports secure accounts, basic business profiles, and sales and expense entries. WhatsApp can record merchant-submitted sales, weekly sales, expenses and stock spending. These records are not independently verified and do not create a credit score or guarantee access to finance.
+            Credo is building a clearer record of business activity for informal merchants. The current web app supports secure accounts, basic business profiles, sales and expense entries, inventory, supplier purchases, stock movements and physical counts. WhatsApp can record merchant-submitted sales, weekly sales, expenses and stock spending. These records are not independently verified and do not create a credit score or guarantee access to finance.
           </p>
           <div style={{display:'flex',gap:12,justifyContent:'center',flexWrap:'wrap'}}>
             <button onClick={onStartOnboarding} style={{background:C.green,color:'#000',border:'none',padding:'14px 32px',borderRadius:10,fontWeight:700,fontSize:15,cursor:'pointer'}}>Start Onboarding →</button>
@@ -236,7 +236,7 @@ function PublicLanding({ onStartOnboarding }) {
           <h2 style={{fontFamily:'DM Serif Display,Georgia,serif',fontSize:'2.4rem',fontWeight:400}}>Three layers. One ecosystem.</h2>
         </div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(250px,1fr))',gap:'1.5rem'}}>
-          {[{num:"01",title:"Business Activity Records",desc:"Record sales and expenses in the web portal, with weekly sales and stock spending through WhatsApp.",color:C.green},{num:"02",title:"Evidence Quality",desc:"Credo is developing ways to distinguish self-reported activity from independently confirmed evidence. The current release does not generate a validated trust score.",color:C.gold},{num:"03",title:"Institutional Connections",desc:"Future integrations may let merchants share records with institutions under a clear lawful basis. Credo does not currently lend or offer financial products.",color:C.blue}].map(l=>(
+          {[{num:"01",title:"Business Activity Records",desc:"Record sales, expenses, inventory, supplier purchases and physical counts in the web portal, with weekly sales and stock spending through WhatsApp.",color:C.green},{num:"02",title:"Evidence Quality",desc:"Credo is developing ways to distinguish self-reported activity from independently confirmed evidence. The current release does not generate a validated trust score.",color:C.gold},{num:"03",title:"Institutional Connections",desc:"Future integrations may let merchants share records with institutions under a clear lawful basis. Credo does not currently lend or offer financial products.",color:C.blue}].map(l=>(
             <div key={l.num} className="card" style={{borderTop:`3px solid ${l.color}`}}>
               <div style={{fontSize:10,color:l.color,fontWeight:700,letterSpacing:'0.12em',marginBottom:'1rem'}}>LAYER {l.num}</div>
               <div style={{fontFamily:'DM Serif Display,Georgia,serif',fontSize:'1.15rem',marginBottom:'0.75rem'}}>{l.title}</div>
