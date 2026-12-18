@@ -881,6 +881,7 @@ function MerchantPortal({ session, onSignOut }) {
         </div>}
         <p style={{color:C.muted,fontSize:12,marginTop:12}}>Only the latest 15 entries are shown here. Records are submitted by the merchant; no credit score or lending decision is produced.</p>
       </>}
+      {selectedBusinessId && <MerchantStockPanel businessId={selectedBusinessId} />}
       <h2 style={{fontFamily:'DM Serif Display',fontSize:'1.2rem',marginTop:28,marginBottom:10}}>Your businesses</h2>
       {context.businesses.length===0?<p style={{color:C.muted}}>No business profiles are available.</p>:<div style={{display:'grid',gap:10}}>
         {context.businesses.map(b=><div key={b.id} style={{padding:14,border:`1px solid ${C.border}`,borderRadius:8}}><strong>{b.business_name}</strong><p style={{color:C.muted,fontSize:13,marginTop:5}}>{[b.business_type,b.location].filter(Boolean).join(' · ')||'Business details'}</p></div>)}
@@ -896,6 +897,268 @@ function MerchantPortal({ session, onSignOut }) {
     </div>
   </div>;
 }
+function MerchantStockPanel({ businessId }) {
+  const [stockData, setStockData] = useState({status:'loading',balances:[],purchases:[],movements:[],snapshots:[]});
+  const [reloadKey, setReloadKey] = useState(0);
+  const [tab, setTab] = useState('inventory');
+  const [stockError, setStockError] = useState('');
+  const [stockMessage, setStockMessage] = useState('');
+  const [saving, setSaving] = useState('');
+  const [itemName, setItemName] = useState('');
+  const [itemCategory, setItemCategory] = useState('');
+  const [itemUnit, setItemUnit] = useState('unit');
+  const [openingQuantity, setOpeningQuantity] = useState('0');
+  const [minimumQuantity, setMinimumQuantity] = useState('0');
+  const [purchaseItemId, setPurchaseItemId] = useState('');
+  const [purchaseQuantity, setPurchaseQuantity] = useState('');
+  const [purchaseCost, setPurchaseCost] = useState('');
+  const [supplierName, setSupplierName] = useState('');
+  const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0,10));
+  const [purchaseNotes, setPurchaseNotes] = useState('');
+  const [movementItemId, setMovementItemId] = useState('');
+  const [movementType, setMovementType] = useState('sale');
+  const [movementQuantity, setMovementQuantity] = useState('');
+  const [movementDate, setMovementDate] = useState(new Date().toISOString().slice(0,10));
+  const [movementNotes, setMovementNotes] = useState('');
+  const [countItemId, setCountItemId] = useState('');
+  const [countQuantity, setCountQuantity] = useState('');
+  const [countDate, setCountDate] = useState(new Date().toISOString().slice(0,10));
+  const [countNotes, setCountNotes] = useState('');
+  const itemRequestId = useRef(null);
+  const itemRequestSignature = useRef(null);
+  const purchaseRequestId = useRef(null);
+  const purchaseRequestSignature = useRef(null);
+  const movementRequestId = useRef(null);
+  const movementRequestSignature = useRef(null);
+  const countRequestId = useRef(null);
+  const countRequestSignature = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      setStockData({status:'loading',balances:[],purchases:[],movements:[],snapshots:[]});
+      setStockError('');
+      try {
+        const [balancesResult,purchasesResult,movementsResult,snapshotsResult] = await Promise.all([
+          supabaseClient.from('stock_balances').select('inventory_item_id,business_id,item_name,category,unit,minimum_quantity,is_active,opening_total,purchased_total,reductions_total,adjustments_total,current_quantity,below_minimum,needs_attention').eq('business_id',businessId).order('item_name'),
+          supabaseClient.from('purchase_records').select('id,inventory_item_id,quantity,total_cost,supplier_name,purchase_date,notes,client_request_id,created_at').eq('business_id',businessId).order('created_at',{ascending:false}).limit(10),
+          supabaseClient.from('stock_movements').select('id,inventory_item_id,movement_type,quantity_delta,movement_date,notes,client_request_id,created_at').eq('business_id',businessId).order('created_at',{ascending:false}).limit(10),
+          supabaseClient.from('stock_snapshots').select('id,inventory_item_id,counted_quantity,expected_quantity,variance,counted_at,notes,client_request_id,created_at').eq('business_id',businessId).order('created_at',{ascending:false}).limit(10)
+        ]);
+        if (balancesResult.error) throw balancesResult.error;
+        if (purchasesResult.error) throw purchasesResult.error;
+        if (movementsResult.error) throw movementsResult.error;
+        if (snapshotsResult.error) throw snapshotsResult.error;
+        const balances = balancesResult.data || [];
+        const activeItems = balances.filter(item=>item.is_active);
+        if (active) {
+          setStockData({status:'ready',balances,purchases:purchasesResult.data||[],movements:movementsResult.data||[],snapshots:snapshotsResult.data||[]});
+          setPurchaseItemId(current=>activeItems.some(item=>item.inventory_item_id===current)?current:(activeItems[0]?.inventory_item_id||''));
+          setMovementItemId(current=>activeItems.some(item=>item.inventory_item_id===current)?current:(activeItems[0]?.inventory_item_id||''));
+          setCountItemId(current=>activeItems.some(item=>item.inventory_item_id===current)?current:(activeItems[0]?.inventory_item_id||''));
+        }
+      } catch (_) {
+        if (active) {
+          setStockData({status:'error',balances:[],purchases:[],movements:[],snapshots:[]});
+          setStockError('Stock data could not be loaded. Your saved records have not been changed.');
+        }
+      }
+    };
+    load();
+    return () => { active = false; };
+  }, [businessId,reloadKey]);
+
+  const activeItems = stockData.balances.filter(item=>item.is_active);
+  const itemNameFor = (id) => stockData.balances.find(item=>item.inventory_item_id===id)?.item_name || 'Stock item';
+  const formatQty = (value) => Number(value||0).toLocaleString('en-ZA',{maximumFractionDigits:3});
+  const formatMoney = (value) => new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR'}).format(Number(value)||0);
+  const stableDateTime = (date) => new Date(date+'T12:00:00.000Z').toISOString();
+  const reconcile = async (table, requestId, matches) => {
+    const result = await supabaseClient.from(table).select('*').eq('business_id',businessId).eq('client_request_id',requestId).maybeSingle();
+    if (result.error) throw result.error;
+    if (!result.data || !matches(result.data)) throw new Error('This request ID is already associated with different details. Refresh before trying again.');
+    return result.data.id;
+  };
+
+  const saveItem = async (event) => {
+    event.preventDefault();
+    const name = itemName.trim();
+    const unit = itemUnit.trim() || 'unit';
+    const opening = Number(openingQuantity);
+    const minimum = Number(minimumQuantity);
+    if (!name || name.length>120 || !unit || unit.length>40 || !Number.isFinite(opening) || opening<0 || !Number.isFinite(minimum) || minimum<0) {
+      setStockError('Enter an item name, valid unit, and non-negative opening and minimum quantities.');
+      return;
+    }
+    const signature = JSON.stringify({businessId,name,category:itemCategory.trim()||null,unit,opening,minimum});
+    if (!itemRequestId.current || itemRequestSignature.current!==signature) { itemRequestId.current=window.crypto.randomUUID(); itemRequestSignature.current=signature; }
+    const id = itemRequestId.current;
+    setSaving('item'); setStockError(''); setStockMessage('');
+    try {
+      const result = await supabaseClient.from('inventory_items').insert({
+        id,business_id:businessId,item_name:name,category:itemCategory.trim()||null,unit,opening_quantity:opening,minimum_quantity:minimum,is_active:true
+      }).select('id').single();
+      if (result.error) {
+        if (result.error.code==='23505') {
+          const existing = await supabaseClient.from('inventory_items').select('id,business_id,item_name,category,unit,opening_quantity,minimum_quantity').eq('id',id).maybeSingle();
+          if (existing.error) throw existing.error;
+          const row = existing.data;
+          if (!row || row.business_id!==businessId || row.item_name!==name || row.category!==(itemCategory.trim()||null) || row.unit!==unit || Number(row.opening_quantity)!==opening || Number(row.minimum_quantity)!==minimum) throw result.error;
+        } else throw result.error;
+      }
+      itemRequestId.current=null; itemRequestSignature.current=null;
+      setItemName(''); setItemCategory(''); setItemUnit('unit'); setOpeningQuantity('0'); setMinimumQuantity('0');
+      setStockMessage('Stock item saved.'); setReloadKey(v=>v+1);
+    } catch (_) { setStockError('The stock item was not confirmed as saved. Retry the same details or refresh to reconcile.'); }
+    finally { setSaving(''); }
+  };
+
+  const savePurchase = async (event) => {
+    event.preventDefault();
+    const quantity=Number(purchaseQuantity), cost=Number(purchaseCost);
+    const supplier=supplierName.trim()||null, notes=purchaseNotes.trim()||null;
+    if (!purchaseItemId || !Number.isFinite(quantity) || quantity<=0 || !Number.isFinite(cost) || cost<0 || !purchaseDate) {
+      setStockError('Choose an item and enter a positive quantity, a non-negative total cost, and a purchase date.'); return;
+    }
+    const signature=JSON.stringify({businessId,item:purchaseItemId,quantity,cost,supplier,date:purchaseDate,notes});
+    if (!purchaseRequestId.current || purchaseRequestSignature.current!==signature) { purchaseRequestId.current=window.crypto.randomUUID(); purchaseRequestSignature.current=signature; }
+    const requestId=purchaseRequestId.current;
+    setSaving('purchase'); setStockError(''); setStockMessage('');
+    try {
+      const result=await supabaseClient.from('purchase_records').insert({business_id:businessId,inventory_item_id:purchaseItemId,quantity,total_cost:cost,supplier_name:supplier,purchase_date:purchaseDate,notes,client_request_id:requestId}).select('id').single();
+      if (result.error) {
+        if (result.error.code==='23505') await reconcile('purchase_records',requestId,row=>row.inventory_item_id===purchaseItemId && Number(row.quantity)===quantity && Number(row.total_cost)===cost && row.supplier_name===supplier && row.purchase_date===purchaseDate && row.notes===notes);
+        else throw result.error;
+      }
+      purchaseRequestId.current=null; purchaseRequestSignature.current=null;
+      setPurchaseQuantity(''); setPurchaseCost(''); setSupplierName(''); setPurchaseNotes('');
+      setStockMessage('Purchase saved and stock ledger updated.'); setReloadKey(v=>v+1);
+    } catch (_) { setStockError('The purchase was not confirmed as saved. Retry the same details or refresh to reconcile.'); }
+    finally { setSaving(''); }
+  };
+
+  const saveMovement = async (event) => {
+    event.preventDefault();
+    const quantity=Number(movementQuantity), notes=movementNotes.trim()||null;
+    const adjustment=movementType==='adjustment_in'||movementType==='adjustment_out';
+    if (!movementItemId || !Number.isFinite(quantity) || quantity<=0 || !movementDate || (adjustment&&!notes)) {
+      setStockError('Choose an item, enter a positive quantity and date, and provide a reason for adjustments.'); return;
+    }
+    const delta=movementType==='adjustment_in'?quantity:-quantity;
+    const movementDateTime=stableDateTime(movementDate);
+    const signature=JSON.stringify({businessId,item:movementItemId,type:movementType,delta,date:movementDateTime,notes});
+    if (!movementRequestId.current || movementRequestSignature.current!==signature) { movementRequestId.current=window.crypto.randomUUID(); movementRequestSignature.current=signature; }
+    const requestId=movementRequestId.current;
+    setSaving('movement'); setStockError(''); setStockMessage('');
+    try {
+      const result=await supabaseClient.from('stock_movements').insert({business_id:businessId,inventory_item_id:movementItemId,movement_type:movementType,quantity_delta:delta,movement_date:movementDateTime,notes,client_request_id:requestId}).select('id').single();
+      if (result.error) {
+        if (result.error.code==='23505') await reconcile('stock_movements',requestId,row=>row.inventory_item_id===movementItemId && row.movement_type===movementType && Number(row.quantity_delta)===delta && row.movement_date===movementDateTime && row.notes===notes);
+        else throw result.error;
+      }
+      movementRequestId.current=null; movementRequestSignature.current=null;
+      setMovementQuantity(''); setMovementNotes('');
+      setStockMessage('Stock movement saved.'); setReloadKey(v=>v+1);
+    } catch (_) { setStockError('The stock movement was not confirmed as saved. Retry the same details or refresh to reconcile.'); }
+    finally { setSaving(''); }
+  };
+
+  const saveCount = async (event) => {
+    event.preventDefault();
+    const quantity=Number(countQuantity), notes=countNotes.trim()||null;
+    if (!countItemId || !Number.isFinite(quantity) || quantity<0 || !countDate) { setStockError('Choose an item and enter a non-negative counted quantity and date.'); return; }
+    const countedAt=stableDateTime(countDate);
+    const signature=JSON.stringify({businessId,item:countItemId,quantity,date:countedAt,notes});
+    if (!countRequestId.current || countRequestSignature.current!==signature) { countRequestId.current=window.crypto.randomUUID(); countRequestSignature.current=signature; }
+    const requestId=countRequestId.current;
+    setSaving('count'); setStockError(''); setStockMessage('');
+    try {
+      const result=await supabaseClient.from('stock_snapshots').insert({business_id:businessId,inventory_item_id:countItemId,counted_quantity:quantity,counted_at:countedAt,notes,client_request_id:requestId}).select('id').single();
+      if (result.error) {
+        if (result.error.code==='23505') await reconcile('stock_snapshots',requestId,row=>row.inventory_item_id===countItemId && Number(row.counted_quantity)===quantity && row.counted_at===countedAt && row.notes===notes);
+        else throw result.error;
+      }
+      countRequestId.current=null; countRequestSignature.current=null;
+      setCountQuantity(''); setCountNotes('');
+      setStockMessage('Physical count saved. Credo posted any variance to the stock ledger.'); setReloadKey(v=>v+1);
+    } catch (_) { setStockError('The physical count was not confirmed as saved. Retry the same details or refresh to reconcile.'); }
+    finally { setSaving(''); }
+  };
+
+  const tabButton = (key,label) => <button type="button" onClick={()=>{setTab(key);setStockError('');setStockMessage('');}} style={tab===key?primaryBtn:secondaryBtn}>{label}</button>;
+  const selectStyle = {...inputStyle};
+  const itemOptions = activeItems.map(item=><option key={item.inventory_item_id} value={item.inventory_item_id}>{item.item_name} · {item.unit}</option>);
+
+  return <div style={{marginTop:30,paddingTop:24,borderTop:`1px solid ${C.border}`}}>
+    <h2 style={{fontFamily:'DM Serif Display',fontSize:'1.35rem'}}>Stock and purchasing</h2>
+    <p style={{color:C.muted,fontSize:13,lineHeight:1.6,marginTop:6}}>Track quantities, supplier purchases, stock usage and physical counts. Each posting is recorded in an append-only stock ledger.</p>
+    {stockError&&<p role="alert" style={{color:C.red,fontSize:13,marginTop:10}}>{stockError}</p>}
+    {stockMessage&&<p role="status" style={{color:C.green,fontSize:13,marginTop:10}}>{stockMessage}</p>}
+    {stockData.status==='loading'&&<p style={{color:C.muted,fontSize:13,marginTop:12}}>Loading stock records…</p>}
+    {stockData.status==='error'&&<button type="button" onClick={()=>setReloadKey(v=>v+1)} style={secondaryBtn}>Retry stock records</button>}
+    {stockData.status==='ready'&&<>
+      <div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'16px 0'}}>
+        {tabButton('inventory','Inventory')}{tabButton('purchase','Purchases')}{tabButton('movement','Stock movement')}{tabButton('count','Physical count')}
+      </div>
+      {tab==='inventory'&&<>
+        {stockData.balances.length===0?<p style={{color:C.muted,fontSize:13}}>No stock items recorded yet.</p>:<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:10,marginBottom:18}}>
+          {stockData.balances.map(item=><div key={item.inventory_item_id} style={{padding:14,border:`1px solid ${C.border}`,borderRadius:8,background:item.needs_attention?'rgba(192,57,43,0.06)':item.below_minimum?'rgba(184,134,11,0.06)':'transparent'}}>
+            <strong style={{fontSize:14}}>{item.item_name}</strong>
+            <div style={{fontSize:12,color:C.muted,marginTop:3}}>{[item.category,item.unit].filter(Boolean).join(' · ')}</div>
+            <div style={{fontSize:22,fontWeight:700,marginTop:10}}>{formatQty(item.current_quantity)} <span style={{fontSize:12,fontWeight:400,color:C.muted}}>{item.unit}</span></div>
+            <div style={{fontSize:12,color:item.needs_attention?C.red:item.below_minimum?C.gold:C.green,marginTop:5}}>{!item.is_active?'Inactive':item.needs_attention?'Negative balance':item.below_minimum?'At or below minimum':'In range'} · Min {formatQty(item.minimum_quantity)}</div>
+          </div>)}
+        </div>}
+        <form onSubmit={saveItem} style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:10,padding:14,border:`1px solid ${C.border}`,borderRadius:8}}>
+          <strong style={{gridColumn:'1 / -1',fontSize:14}}>Add stock item</strong>
+          <input required maxLength={120} value={itemName} onChange={e=>setItemName(e.target.value)} placeholder="Item name *" style={inputStyle} disabled={saving==='item'}/>
+          <input maxLength={80} value={itemCategory} onChange={e=>setItemCategory(e.target.value)} placeholder="Category" style={inputStyle} disabled={saving==='item'}/>
+          <input required maxLength={40} value={itemUnit} onChange={e=>setItemUnit(e.target.value)} placeholder="Unit (e.g. kg)" style={inputStyle} disabled={saving==='item'}/>
+          <input type="number" min="0" step="0.001" value={openingQuantity} onChange={e=>setOpeningQuantity(e.target.value)} placeholder="Opening quantity" style={inputStyle} disabled={saving==='item'}/>
+          <input type="number" min="0" step="0.001" value={minimumQuantity} onChange={e=>setMinimumQuantity(e.target.value)} placeholder="Minimum quantity" style={inputStyle} disabled={saving==='item'}/>
+          <button type="submit" disabled={saving==='item'} style={{...primaryBtn,opacity:saving==='item'?0.65:1}}>{saving==='item'?'Saving…':'Add item'}</button>
+        </form>
+      </>}
+      {tab==='purchase'&&<>{activeItems.length===0?<p style={{color:C.muted,fontSize:13}}>Add an active stock item first.</p>:<form onSubmit={savePurchase} style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:10,padding:14,border:`1px solid ${C.border}`,borderRadius:8}}>
+        <strong style={{gridColumn:'1 / -1',fontSize:14}}>Record supplier purchase</strong>
+        <select required value={purchaseItemId} onChange={e=>setPurchaseItemId(e.target.value)} style={selectStyle} disabled={saving==='purchase'}><option value="">Choose stock item</option>{itemOptions}</select>
+        <input type="number" min="0.001" step="0.001" required value={purchaseQuantity} onChange={e=>setPurchaseQuantity(e.target.value)} placeholder="Quantity" style={inputStyle} disabled={saving==='purchase'}/>
+        <input type="number" min="0" step="0.01" required value={purchaseCost} onChange={e=>setPurchaseCost(e.target.value)} placeholder="Total cost (ZAR)" style={inputStyle} disabled={saving==='purchase'}/>
+        <input maxLength={200} value={supplierName} onChange={e=>setSupplierName(e.target.value)} placeholder="Supplier (optional)" style={inputStyle} disabled={saving==='purchase'}/>
+        <input type="date" required value={purchaseDate} onChange={e=>setPurchaseDate(e.target.value)} style={inputStyle} disabled={saving==='purchase'}/>
+        <input maxLength={1000} value={purchaseNotes} onChange={e=>setPurchaseNotes(e.target.value)} placeholder="Notes (optional)" style={inputStyle} disabled={saving==='purchase'}/>
+        <button type="submit" disabled={saving==='purchase'} style={{...primaryBtn,opacity:saving==='purchase'?0.65:1}}>{saving==='purchase'?'Saving…':'Record purchase'}</button>
+      </form>}
+      <h3 style={{fontSize:14,marginTop:18,marginBottom:8}}>Recent purchases</h3>
+      {stockData.purchases.length===0?<p style={{color:C.muted,fontSize:13}}>No purchases recorded.</p>:stockData.purchases.map(item=><div key={item.id} style={{display:'flex',justifyContent:'space-between',gap:10,padding:'9px 0',borderBottom:`1px solid ${C.border}`}}><div><strong style={{fontSize:13}}>{itemNameFor(item.inventory_item_id)} · {formatQty(item.quantity)}</strong><div style={{fontSize:12,color:C.muted}}>{item.purchase_date}{item.supplier_name?' · '+item.supplier_name:''}</div></div><strong style={{fontSize:13}}>{formatMoney(item.total_cost)}</strong></div>)}
+      </>}
+      {tab==='movement'&&<>{activeItems.length===0?<p style={{color:C.muted,fontSize:13}}>Add an active stock item first.</p>:<form onSubmit={saveMovement} style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:10,padding:14,border:`1px solid ${C.border}`,borderRadius:8}}>
+        <strong style={{gridColumn:'1 / -1',fontSize:14}}>Record stock movement</strong>
+        <select required value={movementItemId} onChange={e=>setMovementItemId(e.target.value)} style={selectStyle} disabled={saving==='movement'}><option value="">Choose stock item</option>{itemOptions}</select>
+        <select value={movementType} onChange={e=>setMovementType(e.target.value)} style={selectStyle} disabled={saving==='movement'}><option value="sale">Sale</option><option value="usage">Usage</option><option value="waste">Waste</option><option value="damage">Damage</option><option value="complimentary">Complimentary</option><option value="internal_use">Internal use</option><option value="adjustment_in">Adjustment in</option><option value="adjustment_out">Adjustment out</option></select>
+        <input type="number" min="0.001" step="0.001" required value={movementQuantity} onChange={e=>setMovementQuantity(e.target.value)} placeholder="Quantity" style={inputStyle} disabled={saving==='movement'}/>
+        <input type="date" required value={movementDate} onChange={e=>setMovementDate(e.target.value)} style={inputStyle} disabled={saving==='movement'}/>
+        <input maxLength={1000} value={movementNotes} onChange={e=>setMovementNotes(e.target.value)} placeholder={movementType.startsWith('adjustment')?'Reason required':'Notes (optional)'} style={inputStyle} disabled={saving==='movement'}/>
+        <button type="submit" disabled={saving==='movement'} style={{...primaryBtn,opacity:saving==='movement'?0.65:1}}>{saving==='movement'?'Saving…':'Record movement'}</button>
+      </form>}
+      <h3 style={{fontSize:14,marginTop:18,marginBottom:8}}>Recent movements</h3>
+      {stockData.movements.length===0?<p style={{color:C.muted,fontSize:13}}>No stock movements recorded.</p>:stockData.movements.map(item=><div key={item.id} style={{display:'flex',justifyContent:'space-between',gap:10,padding:'9px 0',borderBottom:`1px solid ${C.border}`}}><div><strong style={{fontSize:13}}>{itemNameFor(item.inventory_item_id)} · {item.movement_type.replaceAll('_',' ')}</strong><div style={{fontSize:12,color:C.muted}}>{String(item.movement_date).slice(0,10)}{item.notes?' · '+item.notes:''}</div></div><strong style={{fontSize:13,color:Number(item.quantity_delta)>0?C.green:C.text}}>{Number(item.quantity_delta)>0?'+':'−'}{formatQty(Math.abs(Number(item.quantity_delta)))}</strong></div>)}
+      </>}
+      {tab==='count'&&<>{activeItems.length===0?<p style={{color:C.muted,fontSize:13}}>Add an active stock item first.</p>:<form onSubmit={saveCount} style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:10,padding:14,border:`1px solid ${C.border}`,borderRadius:8}}>
+        <strong style={{gridColumn:'1 / -1',fontSize:14}}>Record physical count</strong>
+        <select required value={countItemId} onChange={e=>setCountItemId(e.target.value)} style={selectStyle} disabled={saving==='count'}><option value="">Choose stock item</option>{itemOptions}</select>
+        <input type="number" min="0" step="0.001" required value={countQuantity} onChange={e=>setCountQuantity(e.target.value)} placeholder="Counted quantity" style={inputStyle} disabled={saving==='count'}/>
+        <input type="date" required value={countDate} onChange={e=>setCountDate(e.target.value)} style={inputStyle} disabled={saving==='count'}/>
+        <input maxLength={1000} value={countNotes} onChange={e=>setCountNotes(e.target.value)} placeholder="Count notes (optional)" style={inputStyle} disabled={saving==='count'}/>
+        <button type="submit" disabled={saving==='count'} style={{...primaryBtn,opacity:saving==='count'?0.65:1}}>{saving==='count'?'Saving…':'Save physical count'}</button>
+      </form>}
+      <h3 style={{fontSize:14,marginTop:18,marginBottom:8}}>Recent physical counts</h3>
+      {stockData.snapshots.length===0?<p style={{color:C.muted,fontSize:13}}>No physical counts recorded.</p>:stockData.snapshots.map(item=><div key={item.id} style={{display:'flex',justifyContent:'space-between',gap:10,padding:'9px 0',borderBottom:`1px solid ${C.border}`}}><div><strong style={{fontSize:13}}>{itemNameFor(item.inventory_item_id)} · Count {formatQty(item.counted_quantity)}</strong><div style={{fontSize:12,color:C.muted}}>Expected {formatQty(item.expected_quantity)} · {String(item.counted_at).slice(0,10)}</div></div><strong style={{fontSize:13,color:Number(item.variance)===0?C.green:C.gold}}>Variance {Number(item.variance)>0?'+':''}{formatQty(item.variance)}</strong></div>)}
+      </>}
+    </>}
+  </div>;
+}
+
 // ── HASH ROUTING ─────────────────────────
 function useHash() {
   const [hash, setHash] = useState(window.location.hash);
