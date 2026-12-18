@@ -101,8 +101,8 @@ BEGIN
      OR NOT has_column_privilege('authenticated','public.businesses','business_type','UPDATE')
      OR NOT has_column_privilege('authenticated','public.businesses','location','UPDATE')
      OR has_column_privilege('authenticated','public.businesses','owner_id','UPDATE')
-     OR NOT has_table_privilege('authenticated','public.revenue_entries','INSERT')
-     OR NOT has_table_privilege('authenticated','public.expense_entries','INSERT')
+     OR has_table_privilege('authenticated','public.revenue_entries','INSERT')
+     OR has_table_privilege('authenticated','public.expense_entries','INSERT')
   THEN RAISE EXCEPTION 'Authenticated table/column privileges do not match the merchant contract'; END IF;
 
   -- WhatsApp service_role access is limited to the columns and operations used by the bot.
@@ -154,7 +154,13 @@ BEGIN
   IF NOT has_function_privilege('authenticated','public.create_initial_merchant(uuid,text,text,text,text,integer)','EXECUTE')
      OR NOT has_function_privilege('authenticated','public.create_additional_business(uuid,text,text,text)','EXECUTE')
      OR NOT has_function_privilege('authenticated','public.sync_verified_owner_phone()','EXECUTE')
-  THEN RAISE EXCEPTION 'Authenticated merchant RPC grants are missing'; END IF;
+     OR NOT has_function_privilege('authenticated','public.create_revenue_entry(uuid,numeric,date)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.create_expense_entry(uuid,numeric,date,text,text)','EXECUTE')
+     OR has_function_privilege('anon','public.create_revenue_entry(uuid,numeric,date)','EXECUTE')
+     OR has_function_privilege('anon','public.create_expense_entry(uuid,numeric,date,text,text)','EXECUTE')
+     OR has_function_privilege('service_role','public.create_revenue_entry(uuid,numeric,date)','EXECUTE')
+     OR has_function_privilege('service_role','public.create_expense_entry(uuid,numeric,date,text,text)','EXECUTE')
+  THEN RAISE EXCEPTION 'Authenticated merchant RPC grants are missing or too broad'; END IF;
 
   IF EXISTS (
     SELECT 1 FROM pg_catalog.pg_proc p
@@ -163,7 +169,9 @@ BEGIN
       AND p.oid NOT IN (
         'public.create_initial_merchant(uuid,text,text,text,text,integer)'::regprocedure,
         'public.create_additional_business(uuid,text,text,text)'::regprocedure,
-        'public.sync_verified_owner_phone()'::regprocedure
+        'public.sync_verified_owner_phone()'::regprocedure,
+        'public.create_revenue_entry(uuid,numeric,date)'::regprocedure,
+        'public.create_expense_entry(uuid,numeric,date,text,text)'::regprocedure
       )
       AND has_function_privilege('authenticated',p.oid,'EXECUTE')
   ) THEN RAISE EXCEPTION 'authenticated can execute an unapproved public-schema function'; END IF;
