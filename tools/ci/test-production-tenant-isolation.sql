@@ -37,6 +37,9 @@ BEGIN
   IF visible_count <> 1 THEN RAISE EXCEPTION 'Tenant A can see % owner rows; expected 1', visible_count; END IF;
   SELECT count(*) INTO visible_count FROM public.businesses;
   IF visible_count <> 1 THEN RAISE EXCEPTION 'Tenant A can see % business rows; expected 1', visible_count; END IF;
+  SELECT count(*) INTO visible_count FROM public.current_business_ids();
+  IF visible_count <> 1 THEN RAISE EXCEPTION 'Tenant A business-scope helper returned % ids; expected 1', visible_count; END IF;
+  IF public.is_admin() THEN RAISE EXCEPTION 'Tenant A was incorrectly treated as an admin'; END IF;
   SELECT count(*) INTO visible_count FROM public.revenue_entries;
   IF visible_count <> 1 THEN RAISE EXCEPTION 'Tenant A can see % revenue rows; expected 1', visible_count; END IF;
   SELECT count(*) INTO visible_count FROM public.expense_entries;
@@ -111,6 +114,9 @@ DECLARE visible_count integer;
 BEGIN
   SELECT count(*) INTO visible_count FROM public.businesses;
   IF visible_count <> 1 THEN RAISE EXCEPTION 'Tenant B can see % business rows; expected 1', visible_count; END IF;
+  SELECT count(*) INTO visible_count FROM public.current_business_ids();
+  IF visible_count <> 1 THEN RAISE EXCEPTION 'Tenant B business-scope helper returned % ids; expected 1', visible_count; END IF;
+  IF public.is_admin() THEN RAISE EXCEPTION 'Tenant B was incorrectly treated as an admin'; END IF;
   SELECT count(*) INTO visible_count FROM public.revenue_entries;
   IF visible_count <> 1 THEN RAISE EXCEPTION 'Tenant B can see % revenue rows; expected 1', visible_count; END IF;
 END
