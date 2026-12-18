@@ -39,6 +39,8 @@ DO $tenant_a$
 DECLARE
   visible_count integer;
   changed_count integer;
+  entry_id uuid;
+  retry_id uuid;
 BEGIN
   SELECT count(*) INTO visible_count FROM public.owners;
   IF visible_count <> 1 THEN RAISE EXCEPTION 'Tenant A can see % owner rows; expected 1', visible_count; END IF;
@@ -130,30 +132,56 @@ BEGIN
   END;
 
 
-  PERFORM public.create_revenue_entry('30000000-0000-4000-8000-000000000001',125,'2026-12-02');
-  PERFORM public.create_expense_entry('30000000-0000-4000-8000-000000000001',30,'2026-12-02','stock',NULL);
+  entry_id := public.create_revenue_entry(
+    '52000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000001',125,'2026-12-02'
+  );
+  retry_id := public.create_revenue_entry(
+    '52000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000001',125,'2026-12-02'
+  );
+  IF retry_id IS DISTINCT FROM entry_id THEN RAISE EXCEPTION 'Revenue retry did not return the original entry'; END IF;
+
+  entry_id := public.create_expense_entry(
+    '53000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000001',30,'2026-12-02','stock',NULL
+  );
+  retry_id := public.create_expense_entry(
+    '53000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000001',30,'2026-12-02','stock',NULL
+  );
+  IF retry_id IS DISTINCT FROM entry_id THEN RAISE EXCEPTION 'Expense retry did not return the original entry'; END IF;
+
+  SELECT count(*) INTO visible_count FROM public.revenue_entries
+  WHERE business_id='30000000-0000-4000-8000-000000000001'
+    AND client_request_id='52000000-0000-4000-8000-000000000001';
+  IF visible_count <> 1 THEN RAISE EXCEPTION 'Revenue idempotency created % rows', visible_count; END IF;
+  SELECT count(*) INTO visible_count FROM public.expense_entries
+  WHERE business_id='30000000-0000-4000-8000-000000000001'
+    AND client_request_id='53000000-0000-4000-8000-000000000001';
+  IF visible_count <> 1 THEN RAISE EXCEPTION 'Expense idempotency created % rows', visible_count; END IF;
   BEGIN
-    PERFORM public.create_revenue_entry('30000000-0000-4000-8000-000000000001',0,'2026-12-02');
+    PERFORM public.create_revenue_entry('52000000-0000-4000-8000-000000000003','30000000-0000-4000-8000-000000000001',0,'2026-12-02');
     RAISE EXCEPTION 'Zero-value revenue entry unexpectedly succeeded';
   EXCEPTION WHEN invalid_parameter_value THEN
     NULL;
   END;
   BEGIN
-    PERFORM public.create_expense_entry('30000000-0000-4000-8000-000000000001',30,'2026-12-02','',NULL);
+    PERFORM public.create_expense_entry('53000000-0000-4000-8000-000000000003','30000000-0000-4000-8000-000000000001',30,'2026-12-02','',NULL);
     RAISE EXCEPTION 'Blank expense category unexpectedly succeeded';
   EXCEPTION WHEN invalid_parameter_value THEN
     NULL;
   END;
 
   BEGIN
-    PERFORM public.create_revenue_entry('30000000-0000-4000-8000-000000000002',999,'2026-12-02');
+    PERFORM public.create_revenue_entry('52000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000002',999,'2026-12-02');
     RAISE EXCEPTION 'Cross-tenant revenue insert unexpectedly succeeded';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
 
   BEGIN
-    PERFORM public.create_expense_entry('30000000-0000-4000-8000-000000000002',999,'2026-12-02','stock',NULL);
+    PERFORM public.create_expense_entry('53000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000002',999,'2026-12-02','stock',NULL);
     RAISE EXCEPTION 'Cross-tenant expense insert unexpectedly succeeded';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
