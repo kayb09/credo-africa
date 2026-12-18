@@ -60,6 +60,18 @@ BEGIN
 
   PERFORM public.create_revenue_entry('30000000-0000-4000-8000-000000000001',125,'2026-12-02');
   PERFORM public.create_expense_entry('30000000-0000-4000-8000-000000000001',30,'2026-12-02','stock',NULL);
+  BEGIN
+    PERFORM public.create_revenue_entry('30000000-0000-4000-8000-000000000001',0,'2026-12-02');
+    RAISE EXCEPTION 'Zero-value revenue entry unexpectedly succeeded';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM public.create_expense_entry('30000000-0000-4000-8000-000000000001',30,'2026-12-02','',NULL);
+    RAISE EXCEPTION 'Blank expense category unexpectedly succeeded';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    NULL;
+  END;
 
   BEGIN
     PERFORM public.create_revenue_entry('30000000-0000-4000-8000-000000000002',999,'2026-12-02');
