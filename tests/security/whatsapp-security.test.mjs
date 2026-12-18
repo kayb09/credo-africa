@@ -134,7 +134,7 @@ test("escapes untrusted message content before returning TwiML", () => {
   assert.equal(escapeXml("<merchant>& \"quoted\" 'text'</merchant>"), "&lt;merchant&gt;&amp; &quot;quoted&quot; &apos;text&apos;&lt;/merchant&gt;");
 });
 
-test("production WhatsApp handler authenticates requests before database work and uses bounded media downloads", () => {
+test("production WhatsApp handler authenticates requests before database work and keeps image uploads paused", () => {
   const source = readFileSync(new URL("../../supabase/functions/whatsapp-bot/index.ts", import.meta.url), "utf8");
   const authentication = source.indexOf("authenticateTwilioWebhook(req");
   const firstFieldRead = source.indexOf("form.get(\"Body\")");
