@@ -142,6 +142,6 @@ test("production WhatsApp handler authenticates requests before database work an
   assert.ok(authentication >= 0 && authentication < firstFieldRead);
   assert.ok(authentication < firstDatabaseOperation);
   assert.match(source, /TWILIO_WEBHOOK_URL/);
-  assert.match(source, /fetchTwilioMedia\(/);
-  assert.doesNotMatch(source, /fetch\((?:receiptUrl|idUrl|selfieUrl|stallUrl|vendorUrl|recUrl)/);
+  assert.match(source, /Photo and receipt uploads are temporarily paused/);
+  assert.doesNotMatch(source, /fetchTwilioMedia\(|storage\.from\("verifications"\)\.upload/);
 });
