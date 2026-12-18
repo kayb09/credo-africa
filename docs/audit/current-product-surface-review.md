@@ -21,7 +21,7 @@ The WhatsApp Edge Function currently supports merchant-submitted sales, weekly s
 
 The old status response calculated a percentage and tier from entry counts and labelled it a Credo trust level. Those numbers were not a validated score. The branch now reports activity counts only, explicitly says records are merchant-submitted and unverified, and no longer writes the hard-coded confidence values into `trust_signals`.
 
-The onboarding code requests an ID/passport image, selfie holding the document, stall/shop photo, owner-at-stall photo and optional receipt images. The formal versioned consent record, complete retention/deletion workflow and verified cross-border/operator notice are not yet implemented. This is a release blocker for sensitive-image collection and wider onboarding.
+Earlier bot versions requested an ID/passport image, selfie holding the document, stall/shop photo, owner-at-stall photo and optional receipt images. This branch now pauses all image and receipt uploads, including for sessions part-way through the old flow. The formal versioned consent record, complete retention/deletion workflow and verified cross-border/operator notice are not yet implemented. The pause must remain until those controls are approved.
 
 ## Security work in this branch
 
