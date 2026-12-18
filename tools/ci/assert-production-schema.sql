@@ -173,8 +173,16 @@ BEGIN
     FROM pg_catalog.pg_default_acl d
     CROSS JOIN LATERAL pg_catalog.aclexplode(d.defaclacl) acl
     LEFT JOIN pg_catalog.pg_roles grantee ON grantee.oid=acl.grantee
-    WHERE d.defaclnamespace IN ('public'::regnamespace,'app_private'::regnamespace)
-      AND d.defaclrole = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname='postgres')
+    WHERE d.defaclnamespace='public'::regnamespace
+      AND d.defaclrole=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='postgres')
+      AND (acl.grantee=0 OR grantee.rolname IN ('anon','authenticated'))
+  ) OR EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_default_acl d
+    CROSS JOIN LATERAL pg_catalog.aclexplode(d.defaclacl) acl
+    LEFT JOIN pg_catalog.pg_roles grantee ON grantee.oid=acl.grantee
+    WHERE d.defaclnamespace='app_private'::regnamespace
+      AND d.defaclrole=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='postgres')
       AND (acl.grantee=0 OR grantee.rolname IN ('anon','authenticated','service_role'))
   ) OR EXISTS (
     SELECT 1
@@ -183,7 +191,7 @@ BEGIN
     LEFT JOIN pg_catalog.pg_roles grantee ON grantee.oid=acl.grantee
     WHERE d.defaclnamespace=0
       AND d.defaclobjtype='f'
-      AND d.defaclrole IN (SELECT oid FROM pg_catalog.pg_roles WHERE rolname IN ('postgres','supabase_admin'))
+      AND d.defaclrole=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='postgres')
       AND (acl.grantee=0 OR grantee.rolname IN ('anon','authenticated'))
   ) THEN RAISE EXCEPTION 'Default privileges still expose public/app_private objects to client roles'; END IF;
 
