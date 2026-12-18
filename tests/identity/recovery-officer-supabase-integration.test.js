@@ -1266,6 +1266,7 @@ test("Claimant appeals are authenticated, claimant-scoped, deadline-bound and id
 
     const rejectedParent = await makeParent(claimantId, reviewerId, "rejected");
     const secondRejectedParent = await makeParent(claimantId, reviewerId, "rejected");
+    const thirdRejectedParent = await makeParent(claimantId, reviewerId, "rejected");
     const activeParent = await makeParent(activeClaimantId, reviewerId, "requested");
     const expiredParent = await makeParent(expiredClaimantId, reviewerId, "rejected_expired");
 
@@ -1322,6 +1323,29 @@ test("Claimant appeals are authenticated, claimant-scoped, deadline-bound and id
     });
     assert.equal(keyConflict.status, 409);
     assert.equal(keyConflict.body.error, "idempotency_conflict");
+
+    // Same claimant/key against different parents must serialize cleanly.
+    // Exactly one request creates an appeal; the other receives a conflict,
+    // never an unclassified unique-index failure.
+    const concurrentKey = randomUUID();
+    const concurrentResults = await Promise.all([
+      invoke(claimantToken, {
+        parent_case_reference: secondRejectedParent,
+        idempotency_key: concurrentKey,
+        claimant_explanation: "Concurrent appeal request for the second parent.",
+      }),
+      invoke(claimantToken, {
+        parent_case_reference: thirdRejectedParent,
+        idempotency_key: concurrentKey,
+        claimant_explanation: "Concurrent appeal request for the third parent.",
+      }),
+    ]);
+    assert.deepEqual(concurrentResults.map((result) => result.status).sort(), [202, 409]);
+    const concurrentSuccess = concurrentResults.find((result) => result.status === 202);
+    const concurrentConflict = concurrentResults.find((result) => result.status === 409);
+    assert.equal(concurrentSuccess.body.status, "received");
+    assert.equal(concurrentConflict.body.error, "idempotency_conflict");
+    appealIds.push(concurrentSuccess.body.case_reference);
 
     const crossClaimant = await invoke(otherToken, {
       parent_case_reference: rejectedParent,

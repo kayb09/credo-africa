@@ -21,8 +21,14 @@ begin
     raise exception 'invalid_appeal' using errcode = '22023';
   end if;
 
+  -- Serialize use of a claimant-scoped idempotency key across different
+  -- parent cases before taking the parent-specific lock. This prevents
+  -- concurrent requests racing the unique index and returning a generic 503.
   perform pg_advisory_xact_lock(
-    hashtextextended(p_claimant_user_id::text || ':' || p_parent_case_id::text, 0)
+    hashtextextended(p_claimant_user_id::text || ':appeal-key:' || p_idempotency_key::text, 0)
+  );
+  perform pg_advisory_xact_lock(
+    hashtextextended(p_claimant_user_id::text || ':appeal-parent:' || p_parent_case_id::text, 0)
   );
 
   select * into v_parent
