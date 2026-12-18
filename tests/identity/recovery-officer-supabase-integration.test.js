@@ -1217,7 +1217,7 @@ test("Claimant appeals are authenticated, claimant-scoped, deadline-bound and id
          status, decision_by, decision_at, decision_reason_code, rejected_at, appeal_deadline)
       values ($1, $2, 'phone_lost', 'Appeal Test Business', 'Diepkloof', 'retail', '2025-2026', 'lost',
         $3,
-        case when $3='rejected' then $4 else null end,
+        case when $3='rejected' then $4::uuid else null::uuid end,
         case when $3='rejected' then now() else null end,
         case when $3='rejected' then 'insufficient_evidence' else null end,
         case when $5 then now()-interval '40 days' when $3='rejected' then now() else null end,
