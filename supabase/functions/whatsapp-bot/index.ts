@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { authenticateTwilioWebhook, fetchTwilioMedia, escapeXml } from "./security.mjs"
 
 const supabaseUrl = "https://mfvhurvsgnzltkwvmoki.supabase.co"
 const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
@@ -7,7 +8,7 @@ const supabase = createClient(supabaseUrl, supabaseKey)
 
 function reply(text) {
   return new Response(
-    `<?xml version="1.0" encoding="UTF-8"?><Response><Message>${text}</Message></Response>`,
+    `<?xml version="1.0" encoding="UTF-8"?><Response><Message>${escapeXml(text)}</Message></Response>`,
     { headers: { "Content-Type": "text/xml" } }
   )
 }
@@ -18,14 +19,19 @@ const categories = [
 ]
 
 serve(async (req) => {
-  const form = await req.formData()
+  const twilioSid = Deno.env.get("TWILIO_ACCOUNT_SID")
+  const twilioToken = Deno.env.get("TWILIO_AUTH_TOKEN")
+  const webhookUrl = Deno.env.get("TWILIO_WEBHOOK_URL")
+  if (!twilioSid || !twilioToken || !webhookUrl) {
+    return new Response("Service unavailable", { status: 503 })
+  }
+  const form = await authenticateTwilioWebhook(req, { authToken: twilioToken, webhookUrl })
+  if (!form) return new Response("Forbidden", { status: 403 })
   const body = form.get("Body")?.toString().trim() || ""
   const from = form.get("From")?.toString() || ""
   const phone = from.replace("whatsapp:", "")
   const numMedia = parseInt(form.get("NumMedia")?.toString() || "0")
   const lowerBody = body.toLowerCase()
-  const twilioSid = Deno.env.get("TWILIO_ACCOUNT_SID")
-  const twilioToken = Deno.env.get("TWILIO_AUTH_TOKEN")
 
   if (["hi","hello","start","/start","hey","help"].includes(lowerBody)) {
     await supabase.from("bot_sessions").delete().eq("phone", phone)
@@ -74,7 +80,7 @@ serve(async (req) => {
     const receiptUrl = form.get("MediaUrl0")?.toString()
     if (!receiptUrl) return reply("Could not process image. Try again.")
     if (twilioSid && twilioToken) {
-      const blob = await fetch(receiptUrl, { headers: { Authorization: `Basic ${btoa(twilioSid + ":" + twilioToken)}` } }).then(r => r.blob())
+      const blob = await fetchTwilioMedia(receiptUrl, { accountSid: twilioSid, authToken: twilioToken, maxBytes: 8 * 1024 * 1024 })
       const fileName = `${phone}_receipt_${Date.now()}.jpg`
       await supabase.storage.from("verifications").upload(`supplier/${fileName}`, blob)
       await supabase.from("supplier_records").insert({ business_id: business.id, receipt_image_path: `supplier/${fileName}`, purchase_date: new Date().toISOString().split('T')[0] })
@@ -179,7 +185,7 @@ serve(async (req) => {
       const idUrl = form.get("MediaUrl0")?.toString()
       if (!idUrl) return reply("Could not process image. Try again.")
       if (twilioSid && twilioToken) {
-        const blob = await fetch(idUrl, { headers: { Authorization: `Basic ${btoa(twilioSid + ":" + twilioToken)}` } }).then(r => r.blob())
+        const blob = await fetchTwilioMedia(idUrl, { accountSid: twilioSid, authToken: twilioToken, maxBytes: 8 * 1024 * 1024 })
         await supabase.storage.from("verifications").upload(`identity/${phone}_id_${Date.now()}.jpg`, blob)
       }
       data.idPath = `identity/${phone}_id_${Date.now()}.jpg`
@@ -191,7 +197,7 @@ serve(async (req) => {
       const selfieUrl = form.get("MediaUrl0")?.toString()
       if (!selfieUrl) return reply("Could not process image.")
       if (twilioSid && twilioToken) {
-        const sblob = await fetch(selfieUrl, { headers: { Authorization: `Basic ${btoa(twilioSid + ":" + twilioToken)}` } }).then(r => r.blob())
+        const sblob = await fetchTwilioMedia(selfieUrl, { accountSid: twilioSid, authToken: twilioToken, maxBytes: 8 * 1024 * 1024 })
         await supabase.storage.from("verifications").upload(`identity/${phone}_selfie_${Date.now()}.jpg`, sblob)
       }
       data.selfiePath = `identity/${phone}_selfie_${Date.now()}.jpg`
@@ -203,7 +209,7 @@ serve(async (req) => {
       const stallUrl = form.get("MediaUrl0")?.toString()
       if (!stallUrl) return reply("Could not process image.")
       if (twilioSid && twilioToken) {
-        const stblob = await fetch(stallUrl, { headers: { Authorization: `Basic ${btoa(twilioSid + ":" + twilioToken)}` } }).then(r => r.blob())
+        const stblob = await fetchTwilioMedia(stallUrl, { accountSid: twilioSid, authToken: twilioToken, maxBytes: 8 * 1024 * 1024 })
         await supabase.storage.from("verifications").upload(`business/${phone}_stall_${Date.now()}.jpg`, stblob)
       }
       data.stallPath = `business/${phone}_stall_${Date.now()}.jpg`
@@ -215,7 +221,7 @@ serve(async (req) => {
       const vendorUrl = form.get("MediaUrl0")?.toString()
       if (!vendorUrl) return reply("Could not process image.")
       if (twilioSid && twilioToken) {
-        const vblob = await fetch(vendorUrl, { headers: { Authorization: `Basic ${btoa(twilioSid + ":" + twilioToken)}` } }).then(r => r.blob())
+        const vblob = await fetchTwilioMedia(vendorUrl, { accountSid: twilioSid, authToken: twilioToken, maxBytes: 8 * 1024 * 1024 })
         await supabase.storage.from("verifications").upload(`business/${phone}_vendor_${Date.now()}.jpg`, vblob)
       }
       data.vendorPath = `business/${phone}_vendor_${Date.now()}.jpg`
@@ -236,7 +242,7 @@ serve(async (req) => {
       for (let i = 0; i < numMedia; i++) {
         const recUrl = form.get(`MediaUrl${i}`)?.toString()
         if (recUrl && twilioSid && twilioToken) {
-          const recBlob = await fetch(recUrl, { headers: { Authorization: `Basic ${btoa(twilioSid + ":" + twilioToken)}` } }).then(r => r.blob())
+          const recBlob = await fetchTwilioMedia(recUrl, { accountSid: twilioSid, authToken: twilioToken, maxBytes: 8 * 1024 * 1024 })
           await supabase.storage.from("verifications").upload(`supplier/${phone}_receipt_${Date.now()}_${i}.jpg`, recBlob)
         }
       }

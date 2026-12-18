@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createHmac } from "node:crypto";
 import test from "node:test";
 import {
   authenticateTwilioWebhook,
+  escapeXml,
   fetchTwilioMedia,
   validateTwilioMediaUrl,
   verifyTwilioSignature,
-} from "../../supabase/drafts/whatsapp-bot-security_DRAFT.mjs";
+} from "../../supabase/functions/whatsapp-bot/security.mjs";
 
 const webhookUrl = "https://example.supabase.co/functions/v1/whatsapp-bot";
 const accountSid = `AC${"a".repeat(32)}`;
@@ -126,4 +128,20 @@ test("rejects media redirects, unsupported types, and oversized payloads", async
     }),
     /byte limit/
   );
+});
+
+test("escapes untrusted message content before returning TwiML", () => {
+  assert.equal(escapeXml("<merchant>& \"quoted\" 'text'</merchant>"), "&lt;merchant&gt;&amp; &quot;quoted&quot; &apos;text&apos;&lt;/merchant&gt;");
+});
+
+test("production WhatsApp handler authenticates requests before database work and uses bounded media downloads", () => {
+  const source = readFileSync(new URL("../../supabase/functions/whatsapp-bot/index.ts", import.meta.url), "utf8");
+  const authentication = source.indexOf("authenticateTwilioWebhook(req");
+  const firstFieldRead = source.indexOf("form.get(\"Body\")");
+  const firstDatabaseOperation = source.indexOf("supabase.from(");
+  assert.ok(authentication >= 0 && authentication < firstFieldRead);
+  assert.ok(authentication < firstDatabaseOperation);
+  assert.match(source, /TWILIO_WEBHOOK_URL/);
+  assert.match(source, /fetchTwilioMedia\(/);
+  assert.doesNotMatch(source, /fetch\((?:receiptUrl|idUrl|selfieUrl|stallUrl|vendorUrl|recUrl)/);
 });

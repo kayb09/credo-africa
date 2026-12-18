@@ -3,6 +3,10 @@ const TWILIO_MESSAGE_SID = /^(?:SM|MM)[0-9a-f]{32}$/i;
 const TWILIO_MEDIA_SID = /^ME[0-9a-f]{32}$/i;
 const ALLOWED_MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
+export function escapeXml(value) {
+  return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;")
+}
+
 function compareText(left, right) {
   return left < right ? -1 : left > right ? 1 : 0;
 }
