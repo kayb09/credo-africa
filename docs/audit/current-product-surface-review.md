@@ -55,6 +55,8 @@ The root migration chain, schema contract and two-synthetic-merchant tenant-isol
 All changes described in this review are on the `credo-merchant-identity-v1` feature branch. They have not been merged to `main`, deployed as the production Vercel application, or applied to the hosted Supabase project. No production merchant rows were modified. The WhatsApp image and receipt-upload pause exists only in this branch; the currently deployed WhatsApp function remains unchanged until a separately approved deployment. Do not treat the branch pause as active in production.
 
 ## Root migration security work
+The existing `20261218160000_scope_service_role_identity_table_privileges.sql` migration also narrows the server-side `service_role` contract for `owners` and `businesses`: the WhatsApp bot receives only the required column-level lookups and inserts, plus `monthly_revenue` updates on businesses. It cannot update owner rows, delete either identity table, or freely update business profile columns. The schema assertion checks this exact privilege contract.
+
 
 A new additive root migration, `20261218170000_harden_public_access_and_storage.sql`, is being validated in isolated local Supabase CI. It removes legacy anonymous policies, enables RLS across the nine application tables, applies owner-scoped authenticated policies, revokes anonymous/public execution on public-schema RPCs, and grants authenticated execution only to the three current merchant RPCs. It also creates an empty private admin registry and a narrowly scoped admin-check function. It does not update or delete merchant rows.
 
