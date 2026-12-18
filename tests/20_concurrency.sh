@@ -10,7 +10,11 @@ if (($# != 1)); then
   die "usage: $0 credo_<name>_test"
 fi
 DB=$1
-[[ $DB =~ ^credo_[A-Za-z0-9_]+_test$ ]] || die "database name must match credo_*_test"
+if [[ $DB == postgres && ${CREDO_ALLOW_LOCAL_ROOT_DB:-0} == 1 ]]; then
+  : # Explicitly enabled only by the isolated local Supabase CI job.
+else
+  [[ $DB =~ ^credo_[A-Za-z0-9_]+_test$ ]] || die "database name must match credo_*_test"
+fi
 (( ${#DB} <= 63 )) || die "database name must not exceed PostgreSQL's 63-byte identifier limit"
 [[ -z ${PGSERVICE:-} ]] || die "PGSERVICE is not allowed; pass a direct local connection"
 [[ -z ${PGHOSTADDR:-} ]] || die "PGHOSTADDR is not allowed"
