@@ -42,22 +42,34 @@ BEGIN
   SELECT count(*) INTO visible_count FROM public.expense_entries;
   IF visible_count <> 1 THEN RAISE EXCEPTION 'Tenant A can see % expense rows; expected 1', visible_count; END IF;
 
-  INSERT INTO public.revenue_entries (business_id, amount, entry_date, source)
-  VALUES ('30000000-0000-4000-8000-000000000001',125,'2026-12-02','sales');
-  INSERT INTO public.expense_entries (business_id, amount, expense_date, category)
-  VALUES ('30000000-0000-4000-8000-000000000001',30,'2026-12-02','stock');
-
   BEGIN
     INSERT INTO public.revenue_entries (business_id, amount, entry_date, source)
-    VALUES ('30000000-0000-4000-8000-000000000002',999,'2026-12-02','sales');
+    VALUES ('30000000-0000-4000-8000-000000000001',999,'2026-12-02','direct_test');
+    RAISE EXCEPTION 'Direct authenticated revenue insert unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    INSERT INTO public.expense_entries (business_id, amount, expense_date, category)
+    VALUES ('30000000-0000-4000-8000-000000000001',999,'2026-12-02','direct_test');
+    RAISE EXCEPTION 'Direct authenticated expense insert unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+
+  PERFORM public.create_revenue_entry('30000000-0000-4000-8000-000000000001',125,'2026-12-02');
+  PERFORM public.create_expense_entry('30000000-0000-4000-8000-000000000001',30,'2026-12-02','stock',NULL);
+
+  BEGIN
+    PERFORM public.create_revenue_entry('30000000-0000-4000-8000-000000000002',999,'2026-12-02');
     RAISE EXCEPTION 'Cross-tenant revenue insert unexpectedly succeeded';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
 
   BEGIN
-    INSERT INTO public.expense_entries (business_id, amount, expense_date, category)
-    VALUES ('30000000-0000-4000-8000-000000000002',999,'2026-12-02','stock');
+    PERFORM public.create_expense_entry('30000000-0000-4000-8000-000000000002',999,'2026-12-02','stock',NULL);
     RAISE EXCEPTION 'Cross-tenant expense insert unexpectedly succeeded';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
