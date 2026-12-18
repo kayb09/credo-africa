@@ -13,7 +13,7 @@ The web application currently supports:
 - Viewing the signed-in owner's business profiles.
 - Adding another business through the authenticated RPC.
 
-The current merchant portal does not yet provide a complete daily business-management workflow. It does not expose web forms or views for sales, expenses, stock counts, supplier purchasing, receipt review, or activity history.
+The merchant portal now has a first working daily-activity slice: a merchant can select one of their businesses, record a sale or expense, and view the latest entries and record counts. Writes use owner-checked SECURITY DEFINER RPCs; authenticated clients cannot insert directly into the revenue or expense tables. The portal still does not provide stock counts, supplier purchasing, receipt review or a complete activity-history view.
 
 ## WhatsApp experience
 
@@ -47,6 +47,8 @@ The privacy notice and terms are marked under review. The former data-compliance
 5. Complete the merchant web workflow for activity records and stock/purchasing with tenant-isolation and evidence-quality tests.
 6. Run end-to-end tests using synthetic test merchants, then prepare a truthful investor walkthrough.
 
+
+The root migration chain, schema contract and two-synthetic-merchant tenant-isolation test passed in isolated local Supabase CI on 18 December 2026. The test verified own-row visibility, cross-merchant insert rejection, blocked direct table writes and protection against cross-merchant business updates. This is isolated technical evidence, not a live production audit.
 
 ## Root migration security work
 
