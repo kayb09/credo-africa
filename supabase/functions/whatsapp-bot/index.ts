@@ -165,6 +165,12 @@ serve(async (req) => {
       if (lowerBody !== "skip" || numMedia > 0) {
         return reply("Photo and receipt uploads are temporarily paused. Reply SKIP to create your basic profile without uploading images.")
       }
+      const { data: existingOwner, error: lookupError } = await supabase.from("owners").select("id").eq("phone", phone).maybeSingle()
+      if (lookupError) return reply("Credo could not safely check this WhatsApp number. Contact support before creating another profile.")
+      if (existingOwner) {
+        await supabase.from("bot_sessions").delete().eq("phone", phone)
+        return reply("A Credo owner profile already exists for this WhatsApp number. Do not create another profile. Contact support for account access or reviewed recovery.")
+      }
       const { data: newOwner, error: ownerError } = await supabase.from("owners").insert({ phone, full_name: data.fullName }).select("id").single()
       if (ownerError || !newOwner) return reply("We could not safely create your owner profile. Contact Credo support before trying again.")
       const { data: newBiz, error: businessError } = await supabase.from("businesses").insert({
