@@ -14,7 +14,7 @@ test("public Credo claims describe the current product without promising loans o
     /Access Real Loans|AI converts behavioral data into risk scores|Financial Marketplace|Every successful connection earns Credo a commission|R3\.2T|6\.4M|82%/,
   );
   assert.match(landing, /CURRENT PRODUCT SCOPE/);
-  assert.match(landing, /merchant-submitted sales, expenses and supplier receipts/);
+  assert.match(landing, /merchant-submitted sales, weekly sales, expenses and stock spending/);
   assert.match(landing, /does not currently declare full POPIA compliance/);
   assert.match(landing, /Privacy Notice \(Under Review\)/);
   assert.match(landing, /Data Protection Status/);
