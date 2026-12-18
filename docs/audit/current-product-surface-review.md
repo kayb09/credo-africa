@@ -26,6 +26,8 @@ Earlier bot versions requested an ID/passport image, selfie holding the document
 ## Security work in this branch
 
 - The branch's WhatsApp Edge Function now verifies Twilio webhook signatures before processing the request.
+
+**Storage operator gate:** the historical migration `20261016053445_onboarding_upload_and_activity_policies.sql` creates an anonymous `INSERT` policy on `storage.objects` for bucket `verifications`. The later root hardening migration deliberately does not alter Storage-owned policies or bucket visibility. The bucket's current public/private setting and existing object exposure have not been verified against hosted Supabase. Treat anonymous upload access as unresolved until an authorized Storage operator removes the legacy policy, confirms the bucket is private, and reviews existing objects and backup expiry.
 - The handler fails closed if `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` or `TWILIO_WEBHOOK_URL` is missing.
 - The reusable security helper contains bounded media-fetch logic for canonical HTTPS Twilio media URLs, rejects redirects and unsupported content types, and enforces an 8 MiB response limit. It is not currently called by the handler because image uploads are paused.
 - TwiML output escapes untrusted message content.
