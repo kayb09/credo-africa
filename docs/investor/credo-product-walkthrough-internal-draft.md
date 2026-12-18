@@ -34,7 +34,7 @@ Use a dedicated synthetic test account and synthetic business only. Do not use a
 - A stock purchase updates stock quantities but does not automatically create an expense entry. If both records are needed, the merchant records them separately.
 - There is no supplier directory, purchase-order workflow, bulk-buying coordination, shared-delivery workflow or automated demand forecast in this release.
 - The current product does not produce a validated trust score or credit decision.
-- Credo is not currently offering loans, payments, insurance or a financial product.
+- The current build does not offer loans, payment services or insurance, and it does not make lending decisions.
 - Institutional integrations and third-party sharing are not represented as live capabilities.
 - The privacy notice, consent flow, retention/deletion controls, operator arrangements and cross-border data arrangements remain under review.
 - Credo does not currently declare full POPIA compliance.
