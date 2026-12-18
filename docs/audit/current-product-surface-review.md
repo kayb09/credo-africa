@@ -1,0 +1,52 @@
+# Credo current product surface review
+
+**Review date:** 18 December 2026  
+**Branch:** `credo-merchant-identity-v1`  
+**Scope:** repository source review only. No hosted Supabase data, live Edge Function, or production deployment was accessed or changed.
+
+## Current web experience
+
+The web application currently supports:
+
+- Email/password, phone OTP, email magic-link and Google sign-in flows.
+- Initial owner and basic business profile creation.
+- Viewing the signed-in owner's business profiles.
+- Adding another business through the authenticated RPC.
+
+The current merchant portal does not yet provide a complete daily business-management workflow. It does not expose web forms or views for sales, expenses, stock counts, supplier purchasing, receipt review, or activity history.
+
+## WhatsApp experience
+
+The WhatsApp Edge Function currently supports merchant-submitted sales, weekly sales, expense and stock-spend entries, supplier receipts, and a status response.
+
+The old status response calculated a percentage and tier from entry counts and labelled it a Credo trust level. Those numbers were not a validated score. The branch now reports activity counts only, explicitly says records are merchant-submitted and unverified, and no longer writes the hard-coded confidence values into `trust_signals`.
+
+The onboarding code requests an ID/passport image, selfie holding the document, stall/shop photo, owner-at-stall photo and optional receipt images. The formal versioned consent record, complete retention/deletion workflow and verified cross-border/operator notice are not yet implemented. This is a release blocker for sensitive-image collection and wider onboarding.
+
+## Security work in this branch
+
+- Twilio webhook signature verification is now wired into the production Edge Function source.
+- The handler fails closed if `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` or `TWILIO_WEBHOOK_URL` is missing.
+- Media downloads are restricted to canonical HTTPS Twilio media URLs for the configured account, reject redirects and unsupported content types, and enforce an 8 MiB response limit.
+- TwiML output escapes untrusted message content.
+- The production helper is covered by Node tests; a source-wiring regression checks that authentication occurs before form-field or database access.
+- `TWILIO_WEBHOOK_URL` must match the exact HTTPS URL configured in Twilio before a future deployment. No live secret or Twilio setting was changed.
+
+## Public claims and notices
+
+The landing page has been revised to describe the current account, business-profile and WhatsApp activity-record capabilities. Unsupported claims about AI risk scoring, a lender marketplace, loan offers and unverified market metrics have been removed.
+
+The privacy notice and terms are marked under review. The former data-compliance declaration has been replaced with a status notice that does not claim full POPIA compliance. Hosting region, sub-processors, cross-border arrangements, retention and deletion procedures still require verification and South African legal review.
+
+## Remaining production-readiness gates
+
+1. Approve and implement versioned, auditable consent for web and WhatsApp channels.
+2. Complete retention, deletion, backup-expiry, legal-hold and data-subject request workflows.
+3. Verify storage bucket access, operator agreements, hosting region and cross-border safeguards.
+4. Decide whether identity-document, selfie, stall-photo and receipt-image collection remains necessary; keep it disabled until the privacy controls are approved.
+5. Complete the merchant web workflow for activity records and stock/purchasing with tenant-isolation and evidence-quality tests.
+6. Run end-to-end tests using synthetic test merchants, then prepare a truthful investor walkthrough.
+
+## Deployment status
+
+All changes described here are branch-only. They have not been merged into `main`, deployed to Vercel or Supabase, or applied to hosted merchant data. A passing CI run does not certify legal compliance or production readiness.
