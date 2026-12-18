@@ -114,6 +114,14 @@ ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
   REVOKE ALL ON FUNCTIONS FROM PUBLIC, anon, authenticated;
 
+-- PostgreSQL grants EXECUTE on newly-created functions to PUBLIC by default.
+-- Revoke that global default for both Supabase migration-owner roles; the three
+-- authenticated application RPCs are granted explicitly below.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres
+  REVOKE ALL ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin
+  REVOKE ALL ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA app_private
   REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA app_private
