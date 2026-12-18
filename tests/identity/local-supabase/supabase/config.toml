@@ -94,3 +94,7 @@ entrypoint = '../../../../supabase/functions/recovery-officer-decision/index.ts'
 [functions.recovery-officer-link-owner]
 verify_jwt = true
 entrypoint = '../../../../supabase/functions/recovery-officer-link-owner/index.ts'
+
+[functions.recovery-case-appeal]
+verify_jwt = true
+entrypoint = '../../../../supabase/functions/recovery-case-appeal/index.ts'

@@ -360,6 +360,19 @@ test("private recovery case schema enforces isolation, minimal evidence metadata
            historic_phone_status)
         values ('appeal', $1, $2, $3, 'no_match', 'Old Trading Name', 'Diepkloof',
                 'retail', 'Around 2024', 'lost')
+      `, [reviewerUserId, caseId, randomUUID()]),
+      (error) => error.code === "23514",
+      "an appeal claimant must match the rejected parent claimant",
+    );
+
+    await assert.rejects(
+      db.query(`
+        insert into credo_private.recovery_cases
+          (case_kind, claimant_user_id, parent_case_id, idempotency_key, request_category,
+           previous_business_name, general_trading_area, business_category, profile_use_period,
+           historic_phone_status)
+        values ('appeal', $1, $2, $3, 'no_match', 'Old Trading Name', 'Diepkloof',
+                'retail', 'Around 2024', 'lost')
       `, [userId, caseId, randomUUID()]),
       (error) => error.code === "23505",
       "only one appeal may be opened against a rejected case",
@@ -1166,6 +1179,207 @@ test("Recovery Officer owner linking is atomic, approved-only, idempotent and pr
     }
     if (businessIds.length) await db.query("delete from public.businesses where id = any($1::uuid[])", [businessIds]);
     if (ownerIds.length) await db.query("delete from public.owners where id = any($1::uuid[])", [ownerIds]);
+    for (const id of userIds) await admin.auth.admin.deleteUser(id);
+    await db.end();
+  }
+});
+
+test("Claimant appeals are authenticated, claimant-scoped, deadline-bound and idempotent", async () => {
+  const appealUrl = process.env.RECOVERY_CASE_APPEAL_URL;
+  assert.ok(appealUrl, "RECOVERY_CASE_APPEAL_URL must point to disposable local Supabase");
+  const db = new Client({ connectionString: DB_URL });
+  await db.connect();
+  const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const password = `Credo-Appeal-${randomUUID()}!Aa1`;
+  const emails = Array.from({ length: 4 }, (_, i) => `credo-appeal-${i}-${randomUUID()}@example.test`);
+  const userIds = [];
+  const parentIds = [];
+  const appealIds = [];
+  let claimantToken;
+  let otherToken;
+
+  async function createUser(email) {
+    const result = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    assert.ifError(result.error);
+    userIds.push(result.data.user.id);
+    return result.data.user.id;
+  }
+  async function makeParent(claimantId, reviewerId, state) {
+    const rejected = state === "rejected" || state === "rejected_expired";
+    const expiredRejection = state === "rejected_expired";
+    const parentStatus = rejected ? "rejected" : state;
+    const result = await db.query(`
+      insert into credo_private.recovery_cases
+        (claimant_user_id, idempotency_key, request_category, previous_business_name,
+         general_trading_area, business_category, profile_use_period, historic_phone_status,
+         status, decision_by, decision_at, decision_reason_code, rejected_at, appeal_deadline)
+      values ($1, $2, 'phone_lost', 'Appeal Test Business', 'Diepkloof', 'retail', '2025-2026', 'lost',
+        $3,
+        case when $3='rejected' then $4 else null end,
+        case when $3='rejected' then now() else null end,
+        case when $3='rejected' then 'insufficient_evidence' else null end,
+        case when $5 then now()-interval '40 days' when $3='rejected' then now() else null end,
+        case when $5 then now()-interval '10 days' when $3='rejected' then now()+interval '30 days' else null end)
+      returning id
+    `, [claimantId, randomUUID(), parentStatus, reviewerId, expiredRejection]);
+    parentIds.push(result.rows[0].id);
+    return result.rows[0].id;
+  }
+  async function invoke(token, body) {
+    const response = await fetch(appealUrl, {
+      method: "POST",
+      headers: {
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+        apikey: SUPABASE_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+    return { status: response.status, body: await response.json() };
+  }
+
+  try {
+    const claimantId = await createUser(emails[0]);
+    const otherId = await createUser(emails[1]);
+    const activeClaimantId = await createUser(emails[2]);
+    const expiredClaimantId = await createUser(emails[3]);
+    const reviewerId = await createUser(`credo-appeal-reviewer-${randomUUID()}@example.test`);
+
+    const claimantClient = createPublicClient();
+    const claimantLogin = await claimantClient.auth.signInWithPassword({ email: emails[0], password });
+    assert.ifError(claimantLogin.error);
+    claimantToken = claimantLogin.data.session.access_token;
+    const otherClient = createPublicClient();
+    const otherLogin = await otherClient.auth.signInWithPassword({ email: emails[1], password });
+    assert.ifError(otherLogin.error);
+    otherToken = otherLogin.data.session.access_token;
+    const activeClient = createPublicClient();
+    const activeLogin = await activeClient.auth.signInWithPassword({ email: emails[2], password });
+    assert.ifError(activeLogin.error);
+    const activeToken = activeLogin.data.session.access_token;
+    const expiredClient = createPublicClient();
+    const expiredLogin = await expiredClient.auth.signInWithPassword({ email: emails[3], password });
+    assert.ifError(expiredLogin.error);
+    const expiredToken = expiredLogin.data.session.access_token;
+
+    const rejectedParent = await makeParent(claimantId, reviewerId, "rejected");
+    const secondRejectedParent = await makeParent(claimantId, reviewerId, "rejected");
+    const activeParent = await makeParent(activeClaimantId, reviewerId, "requested");
+    const expiredParent = await makeParent(expiredClaimantId, reviewerId, "rejected_expired");
+
+    const unauthenticated = await invoke(null, {
+      parent_case_reference: rejectedParent, idempotency_key: randomUUID(), claimant_explanation: "Please reconsider the evidence.",
+    });
+    assert.equal(unauthenticated.status, 401);
+
+    const invalid = await invoke(claimantToken, {
+      parent_case_reference: rejectedParent, idempotency_key: "not-a-uuid", claimant_explanation: "Please reconsider the evidence.",
+    });
+    assert.equal(invalid.status, 400);
+
+    const invalidToken = await invoke("invalid-synthetic-token", {
+      parent_case_reference: rejectedParent, idempotency_key: randomUUID(), claimant_explanation: "Please reconsider the evidence.",
+    });
+    assert.equal(invalidToken.status, 401);
+
+    const key = randomUUID();
+    const submitted = await invoke(claimantToken, {
+      parent_case_reference: rejectedParent,
+      idempotency_key: key,
+      claimant_explanation: "I can provide a further independent supplier confirmation that was not available during the first review.",
+    });
+    assert.equal(submitted.status, 202);
+    assert.equal(submitted.body.status, "received");
+    assert.equal(submitted.body.reused, false);
+    assert.ok(submitted.body.case_reference);
+    assert.equal(Object.hasOwn(submitted.body, "candidate_owner_id"), false);
+    appealIds.push(submitted.body.case_reference);
+
+    const replay = await invoke(claimantToken, {
+      parent_case_reference: rejectedParent,
+      idempotency_key: key,
+      claimant_explanation: "I can provide a further independent supplier confirmation that was not available during the first review.",
+    });
+    assert.equal(replay.status, 202);
+    assert.equal(replay.body.case_reference, submitted.body.case_reference);
+    assert.equal(replay.body.reused, true);
+
+    const parentReuse = await invoke(claimantToken, {
+      parent_case_reference: rejectedParent,
+      idempotency_key: randomUUID(),
+      claimant_explanation: "A different explanation must not create a second appeal.",
+    });
+    assert.equal(parentReuse.status, 202);
+    assert.equal(parentReuse.body.case_reference, submitted.body.case_reference);
+    assert.equal(parentReuse.body.reused, true);
+
+    const keyConflict = await invoke(claimantToken, {
+      parent_case_reference: secondRejectedParent,
+      idempotency_key: key,
+      claimant_explanation: "This key already belongs to another parent case.",
+    });
+    assert.equal(keyConflict.status, 409);
+    assert.equal(keyConflict.body.error, "idempotency_conflict");
+
+    const crossClaimant = await invoke(otherToken, {
+      parent_case_reference: rejectedParent,
+      idempotency_key: randomUUID(),
+      claimant_explanation: "This is not my case.",
+    });
+    assert.equal(crossClaimant.status, 404);
+    assert.equal(crossClaimant.body.error, "case_not_found");
+
+    const notRejected = await invoke(activeToken, {
+      parent_case_reference: activeParent,
+      idempotency_key: randomUUID(),
+      claimant_explanation: "Please review this case.",
+    });
+    assert.equal(notRejected.status, 409);
+    assert.equal(notRejected.body.error, "appeal_not_eligible");
+
+    const expired = await invoke(expiredToken, {
+      parent_case_reference: expiredParent,
+      idempotency_key: randomUUID(),
+      claimant_explanation: "Please reopen this old case.",
+    });
+    assert.equal(expired.status, 409);
+    assert.equal(expired.body.error, "appeal_not_eligible");
+
+    const appealRow = await db.query(`
+      select case_kind, parent_case_id, claimant_user_id, status, candidate_owner_id
+      from credo_private.recovery_cases where id=$1
+    `, [submitted.body.case_reference]);
+    assert.equal(appealRow.rows[0].case_kind, "appeal");
+    assert.equal(appealRow.rows[0].parent_case_id, rejectedParent);
+    assert.equal(appealRow.rows[0].claimant_user_id, claimantId);
+    assert.equal(appealRow.rows[0].status, "requested");
+    assert.equal(appealRow.rows[0].candidate_owner_id, null);
+
+    const audit = await db.query(`
+      select count(*)::int as count from credo_private.recovery_audit_events
+      where case_id=$1 and actor_user_id=$2 and event_type='appeal_created'
+    `, [submitted.body.case_reference, claimantId]);
+    assert.equal(audit.rows[0].count, 1);
+
+    const statusResponse = await fetch(process.env.RECOVERY_CASE_STATUS_URL, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + claimantToken, apikey: SUPABASE_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ case_reference: submitted.body.case_reference }),
+    });
+    const statusBody = await statusResponse.json();
+    assert.equal(statusResponse.status, 200);
+    assert.equal(statusBody.status, "received");
+  } finally {
+    for (const id of appealIds) {
+      await db.query("delete from credo_private.recovery_audit_events where case_id=$1", [id]);
+      await db.query("delete from credo_private.recovery_cases where id=$1", [id]);
+    }
+    for (const id of parentIds) {
+      await db.query("delete from credo_private.recovery_audit_events where case_id=$1", [id]);
+      await db.query("delete from credo_private.recovery_cases where id=$1", [id]);
+    }
     for (const id of userIds) await admin.auth.admin.deleteUser(id);
     await db.end();
   }
