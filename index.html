@@ -872,6 +872,7 @@ function MerchantPortal({ session, onSignOut }) {
           <button type="submit" disabled={savingEntry} style={{...primaryBtn,opacity:savingEntry?0.65:1}}>{savingEntry?'Saving…':'Save activity'}</button>
         </form>
         {activityError&&<p role="alert" style={{color:C.red,fontSize:13,marginTop:10}}>{activityError}</p>}
+        <p style={{color:C.muted,fontSize:12,marginTop:10}}>Sales entries do not automatically reduce stock quantities. Record a separate stock movement when stock is sold or used.</p>
         <h3 style={{fontSize:15,marginTop:22,marginBottom:10}}>Recent activity</h3>
         {activity.status==='loading' ? <p style={{color:C.muted,fontSize:13}}>Loading activity…</p> : activity.status==='error' ? <button onClick={()=>setActivityReloadKey(v=>v+1)} style={secondaryBtn}>Retry activity</button> : recentRows.length===0 ? <p style={{color:C.muted,fontSize:13}}>No activity has been recorded for this business yet.</p> : <div style={{display:'grid',gap:8}}>
           {recentRows.map(row=><div key={row.kind+'-'+row.id} style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,padding:'10px 0',borderBottom:`1px solid ${C.border}`}}>
@@ -1092,6 +1093,7 @@ function MerchantStockPanel({ businessId }) {
   return <div style={{marginTop:30,paddingTop:24,borderTop:`1px solid ${C.border}`}}>
     <h2 style={{fontFamily:'DM Serif Display',fontSize:'1.35rem'}}>Stock and purchasing</h2>
     <p style={{color:C.muted,fontSize:13,lineHeight:1.6,marginTop:6}}>Track quantities, supplier purchases, stock usage and physical counts. Each posting is recorded in an append-only stock ledger.</p>
+    <p style={{color:C.muted,fontSize:12,lineHeight:1.5,marginTop:6}}>A purchase updates stock quantities but does not automatically create an expense entry. Record the expense separately when you use both ledgers.</p>
     {stockError&&<p role="alert" style={{color:C.red,fontSize:13,marginTop:10}}>{stockError}</p>}
     {stockMessage&&<p role="status" style={{color:C.green,fontSize:13,marginTop:10}}>{stockMessage}</p>}
     {stockData.status==='loading'&&<p style={{color:C.muted,fontSize:13,marginTop:12}}>Loading stock records…</p>}
