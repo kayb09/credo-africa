@@ -9,6 +9,7 @@ on:
       - 'supabase/migrations/**'
       - 'supabase/config.toml'
       - 'tools/ci/assert-production-schema.sql'
+      - 'tools/ci/test-production-tenant-isolation.sql'
   pull_request:
     branches:
       - credo-merchant-identity-v1
@@ -62,6 +63,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tools/ci/assert-production-schema.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tools/ci/test-production-tenant-isolation.sql
       - name: Stop disposable local Supabase
         if: always()
         run: supabase stop --no-backup
