@@ -235,3 +235,4 @@ assert_value "safe rollback preserves Realtime server access" 1 \
   "SET ROLE service_role; SELECT count(*) FROM realtime.subscription"
 
 node --test "$ROOT/tests/security/whatsapp-security.test.mjs"
+node --test "$ROOT/tests/security/product-claims.test.mjs"
