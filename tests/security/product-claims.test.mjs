@@ -23,6 +23,10 @@ test("public Credo claims describe the current product without promising loans o
   assert.match(landing, /p_request_id:activityRequestId\.current/);
   assert.match(landing, /Web activity/);
   assert.match(landing, /Record sales and expenses for your own business/);
+  assert.match(landing, /function MerchantStockPanel/);
+  assert.match(landing, /from\('stock_balances'\)/);
+  assert.match(landing, /from\('purchase_records'\)\.insert/);
+  assert.match(landing, /from\('stock_snapshots'\)\.insert/);
   assert.match(landing, /Recent activity/);
   assert.match(landing, /not independently verified/);
   assert.match(landing, /no credit score or lending decision is produced/i);
