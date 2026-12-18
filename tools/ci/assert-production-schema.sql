@@ -2,6 +2,7 @@
 DO $assertions$
 DECLARE
   required_table text;
+  stock_table text;
   table_count integer;
   anon_role oid := (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'anon');
   authenticated_role oid := (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'authenticated');
@@ -47,6 +48,82 @@ BEGIN
     'expense_entries', 'supplier_records', 'trust_signals', 'activity_history'
   ]);
   IF table_count <> 9 THEN RAISE EXCEPTION 'Expected all nine application tables'; END IF;
+  FOREACH stock_table IN ARRAY ARRAY[
+    'inventory_items','purchase_records','stock_movements','stock_snapshots'
+  ] LOOP
+    IF pg_catalog.to_regclass('public.' || stock_table) IS NULL THEN
+      RAISE EXCEPTION 'Required stock table public.% is missing', stock_table;
+    END IF;
+    IF NOT (SELECT c.relrowsecurity FROM pg_catalog.pg_class c
+            WHERE c.oid=pg_catalog.to_regclass('public.' || stock_table)) THEN
+      RAISE EXCEPTION 'RLS is not enabled on public.%', stock_table;
+    END IF;
+    IF has_table_privilege('anon','public.' || stock_table,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+       OR has_any_column_privilege('anon','public.' || stock_table,'SELECT')
+       OR has_any_column_privilege('anon','public.' || stock_table,'INSERT')
+       OR has_any_column_privilege('anon','public.' || stock_table,'UPDATE') THEN
+      RAISE EXCEPTION 'anon retains a privilege on public.%', stock_table;
+    END IF;
+    IF NOT has_table_privilege('authenticated','public.' || stock_table,'SELECT') THEN
+      RAISE EXCEPTION 'authenticated is missing SELECT on public.%', stock_table;
+    END IF;
+    IF has_table_privilege('authenticated','public.' || stock_table,'DELETE,TRUNCATE,REFERENCES,TRIGGER') THEN
+      RAISE EXCEPTION 'authenticated has a destructive privilege on public.%', stock_table;
+    END IF;
+  END LOOP;
+
+  IF NOT has_any_column_privilege('authenticated','public.inventory_items','INSERT')
+     OR NOT has_any_column_privilege('authenticated','public.purchase_records','INSERT')
+     OR NOT has_any_column_privilege('authenticated','public.stock_movements','INSERT')
+     OR NOT has_any_column_privilege('authenticated','public.stock_snapshots','INSERT')
+     OR NOT has_column_privilege('authenticated','public.inventory_items','item_name','UPDATE')
+     OR NOT has_column_privilege('authenticated','public.inventory_items','minimum_quantity','UPDATE')
+     OR has_column_privilege('authenticated','public.inventory_items','opening_quantity','UPDATE')
+     OR has_table_privilege('authenticated','public.purchase_records','UPDATE,DELETE')
+     OR has_table_privilege('authenticated','public.stock_movements','UPDATE,DELETE')
+     OR has_table_privilege('authenticated','public.stock_snapshots','UPDATE,DELETE')
+     OR has_any_column_privilege('authenticated','public.purchase_records','UPDATE')
+     OR has_any_column_privilege('authenticated','public.stock_movements','UPDATE')
+     OR has_any_column_privilege('authenticated','public.stock_snapshots','UPDATE')
+  THEN RAISE EXCEPTION 'Stock ledger privileges do not match the append-only merchant contract'; END IF;
+
+  IF pg_catalog.to_regclass('public.stock_balances') IS NULL
+     OR NOT has_table_privilege('authenticated','public.stock_balances','SELECT')
+     OR has_table_privilege('anon','public.stock_balances','SELECT')
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_class c
+       WHERE c.oid='public.stock_balances'::regclass
+         AND c.relkind='v'
+         AND 'security_invoker=true'=ANY(c.reloptions)
+     )
+  THEN RAISE EXCEPTION 'stock_balances must be a security_invoker view readable only by authenticated users'; END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy WHERE polrelid='public.inventory_items'::regclass AND polname='inventory_items_select' AND authenticated_role=ANY(polroles))
+     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy WHERE polrelid='public.inventory_items'::regclass AND polname='inventory_items_insert' AND authenticated_role=ANY(polroles))
+     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy WHERE polrelid='public.inventory_items'::regclass AND polname='inventory_items_update' AND authenticated_role=ANY(polroles))
+     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy WHERE polrelid='public.purchase_records'::regclass AND polname='purchase_records_select' AND authenticated_role=ANY(polroles))
+     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy WHERE polrelid='public.purchase_records'::regclass AND polname='purchase_records_insert' AND authenticated_role=ANY(polroles))
+     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy WHERE polrelid='public.stock_movements'::regclass AND polname='stock_movements_select' AND authenticated_role=ANY(polroles))
+     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy WHERE polrelid='public.stock_movements'::regclass AND polname='stock_movements_insert' AND authenticated_role=ANY(polroles))
+     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy WHERE polrelid='public.stock_snapshots'::regclass AND polname='stock_snapshots_select' AND authenticated_role=ANY(polroles))
+     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy WHERE polrelid='public.stock_snapshots'::regclass AND polname='stock_snapshots_insert' AND authenticated_role=ANY(polroles))
+  THEN RAISE EXCEPTION 'One or more stock ownership policies are missing'; END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    WHERE p.polrelid IN (
+      'public.inventory_items'::regclass,'public.purchase_records'::regclass,
+      'public.stock_movements'::regclass,'public.stock_snapshots'::regclass
+    )
+    AND (0=ANY(p.polroles) OR anon_role=ANY(p.polroles))
+  ) THEN RAISE EXCEPTION 'A public or anon RLS policy remains on a stock table'; END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public' AND p.proname LIKE 'stock_%'
+      AND has_function_privilege('authenticated',p.oid,'EXECUTE')
+  ) THEN RAISE EXCEPTION 'Authenticated users can directly execute a stock trigger/helper function'; END IF;
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_attribute a
