@@ -17,7 +17,7 @@ The merchant portal now supports a first daily-management workflow: merchants ca
 
 ## WhatsApp experience
 
-The WhatsApp Edge Function currently supports merchant-submitted sales, weekly sales, expense and stock-spend entries, and a status response. Supplier receipt-image capture is paused in this branch.
+The branch's WhatsApp Edge Function supports merchant-submitted sales, weekly sales, expense and stock-spend entries, and a status response. Supplier receipt-image capture is paused in this branch.
 
 The old status response calculated a percentage and tier from entry counts and labelled it a Credo trust level. Those numbers were not a validated score. The branch now reports activity counts only, explicitly says records are merchant-submitted and unverified, and no longer writes the hard-coded confidence values into `trust_signals`.
 
@@ -25,11 +25,11 @@ Earlier bot versions requested an ID/passport image, selfie holding the document
 
 ## Security work in this branch
 
-- Twilio webhook signature verification is now wired into the production Edge Function source.
+- The branch's WhatsApp Edge Function now verifies Twilio webhook signatures before processing the request.
 - The handler fails closed if `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` or `TWILIO_WEBHOOK_URL` is missing.
 - The reusable security helper contains bounded media-fetch logic for canonical HTTPS Twilio media URLs, rejects redirects and unsupported content types, and enforces an 8 MiB response limit. It is not currently called by the handler because image uploads are paused.
 - TwiML output escapes untrusted message content.
-- The production helper is covered by Node tests; a source-wiring regression checks that authentication occurs before form-field or database access.
+- The webhook-verification helper is covered by Node tests; a source-wiring regression checks that authentication occurs before form-field or database access.
 - `TWILIO_WEBHOOK_URL` must match the exact HTTPS URL configured in Twilio before a future deployment. No live secret or Twilio setting was changed.
 
 ## Public claims and notices
