@@ -20,6 +20,7 @@ test("public Credo claims describe the current product without promising loans o
   assert.match(landing, /Data Protection Status/);
   assert.match(landing, /rpc\('create_revenue_entry'/);
   assert.match(landing, /rpc\('create_expense_entry'/);
+  assert.match(landing, /p_request_id:activityRequestId\.current/);
   assert.match(landing, /Web activity/);
   assert.match(landing, /Record sales and expenses for your own business/);
   assert.match(landing, /Recent activity/);
