@@ -14,9 +14,6 @@ BEGIN
      OR pg_catalog.to_regclass('storage.buckets') IS NULL THEN
     RAISE EXCEPTION 'Supabase Auth and Storage objects are required';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'supabase_admin') THEN
-    RAISE EXCEPTION 'Expected Supabase role supabase_admin is missing';
-  END IF;
   IF EXISTS (
     SELECT 1 FROM unnest(ARRAY[
       'owners','businesses','activity_history','bot_sessions','credit_scores',
@@ -107,28 +104,16 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE ALL ON FUNCTIONS FROM PUBLIC, anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
-  REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
-  REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
-  REVOKE ALL ON FUNCTIONS FROM PUBLIC, anon, authenticated;
 
 -- PostgreSQL grants EXECUTE on newly-created functions to PUBLIC by default.
--- Revoke that global default for both Supabase migration-owner roles; the three
--- authenticated application RPCs are granted explicitly below.
+-- Revoke the postgres-owned default; the three authenticated application RPCs
+-- are granted explicitly below. supabase_admin defaults are a separate operator-owned step.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres
-  REVOKE ALL ON FUNCTIONS FROM PUBLIC, anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin
   REVOKE ALL ON FUNCTIONS FROM PUBLIC, anon, authenticated;
 
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA app_private
   REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA app_private
-  REVOKE ALL ON FUNCTIONS FROM PUBLIC, anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA app_private
-  REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA app_private
   REVOKE ALL ON FUNCTIONS FROM PUBLIC, anon, authenticated, service_role;
 
 GRANT SELECT ON TABLE
