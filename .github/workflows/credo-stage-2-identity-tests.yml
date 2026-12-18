@@ -8,6 +8,9 @@ on:
     paths:
       - 'tests/security/**'
       - 'tests/identity/**'
+      - 'supabase/functions/whatsapp-bot/**'
+      - 'docs/operations/whatsapp-webhook-security.md'
+      - 'docs/audit/current-product-surface-review.md'
       - 'identity-auth.js'
       - 'recovery-officer-authz.js'
       - 'index.html'
