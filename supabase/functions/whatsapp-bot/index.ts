@@ -56,8 +56,7 @@ serve(async (req) => {
     if (!business) return reply("You need to complete onboarding first. Reply ONBOARD to start.")
     await supabase.from("revenue_entries").insert({ business_id: business.id, amount, entry_date: entryDate, source: 'whatsapp' })
     await supabase.from("activity_history").insert({ business_id: business.id, activity_type: 'sales_reported', metadata: { amount, date: entryDate } })
-    await supabase.from("trust_signals").insert({ business_id: business.id, signal_type: 'sales_entry', confidence: 0.8 })
-    return reply(`✅ Sales of R${amount} recorded for ${entryDate}. Keep going! Reply STATUS to see your trust level.`)
+    return reply(`✅ Sales of R${amount} recorded for ${entryDate}. Keep going! Reply STATUS to view your activity summary.`)
   }
 
   if (lowerBody.startsWith("weekly")) {
@@ -68,8 +67,7 @@ serve(async (req) => {
     if (!business) return reply("Complete onboarding first. Reply ONBOARD.")
     await supabase.from("businesses").update({ monthly_revenue: amount * 4 }).eq("id", business.id)
     await supabase.from("activity_history").insert({ business_id: business.id, activity_type: 'weekly_sales_reported', metadata: { amount } })
-    await supabase.from("trust_signals").insert({ business_id: business.id, signal_type: 'weekly_revenue', confidence: 0.9 })
-    return reply(`📊 Weekly sales of R${amount} saved. Your trust score is building.`)
+    return reply(`📊 Weekly sales of R${amount} saved. Your business activity record has been updated.`)
   }
 
   if (lowerBody === "receipt") {
@@ -85,8 +83,7 @@ serve(async (req) => {
       await supabase.storage.from("verifications").upload(`supplier/${fileName}`, blob)
       await supabase.from("supplier_records").insert({ business_id: business.id, receipt_image_path: `supplier/${fileName}`, purchase_date: new Date().toISOString().split('T')[0] })
       await supabase.from("activity_history").insert({ business_id: business.id, activity_type: 'receipt_uploaded', metadata: { file: fileName } })
-      await supabase.from("trust_signals").insert({ business_id: business.id, signal_type: 'supplier_receipt', confidence: 0.7 })
-      return reply("✅ Receipt saved. Your supplier activity helps build trust.")
+      return reply("✅ Receipt saved. The receipt has been added to your business activity record.")
     } else {
       await supabase.from("supplier_records").insert({ business_id: business.id, receipt_image_path: receiptUrl, purchase_date: new Date().toISOString().split('T')[0] })
       return reply("✅ Receipt logged. (Image stored via Twilio)")
@@ -119,20 +116,15 @@ serve(async (req) => {
 
   if (lowerBody === "status") {
     const { data: owner } = await supabase.from("owners").select("id").eq("phone", phone).single()
-    if (!owner) return reply("You haven't started onboarding yet. Reply ONBOARD to begin.")
+    if (!owner) return reply("You have not started onboarding yet. Reply ONBOARD to begin.")
     const { data: business } = await supabase.from("businesses").select("id, business_name, location, monthly_revenue, created_at").eq("owner_id", owner.id).single()
     if (!business) return reply("Onboarding incomplete. Reply ONBOARD to continue.")
-    const { count: signalCount } = await supabase.from("trust_signals").select("*", { count: "exact", head: true }).eq("business_id", business.id)
     const { count: salesCount } = await supabase.from("revenue_entries").select("*", { count: "exact", head: true }).eq("business_id", business.id)
     const { count: receiptCount } = await supabase.from("supplier_records").select("*", { count: "exact", head: true }).eq("business_id", business.id)
-    let trustLevel = 30
-    if (salesCount >= 4) trustLevel += 20
-    if (receiptCount >= 2) trustLevel += 15
-    if (signalCount >= 10) trustLevel += 10
-    const tier = trustLevel >= 70 ? "Good" : trustLevel >= 50 ? "Fair" : "Building"
     return reply(
-      `📊 CREDO TRUST STATUS\n━━━━━━━━━━━━━━━━━━━━\n${business.business_name}\n📍 ${business.location}\n\n🔐 TRUST LEVEL: ${trustLevel}% (${tier})\n━━━━━━━━━━━━━━━━━━━━\n📈 Sales entries: ${salesCount}\n🧾 Receipts uploaded: ${receiptCount}\n🔔 Trust signals: ${signalCount}\n\n💡 Send SALES, RECEIPT, or EXPENSE to improve your score.\nReply UPDATE for a daily report flow.`
+      `CREDO ACTIVITY SUMMARY\n\n${business.business_name}\n${business.location || ""}\n\nSales entries: ${salesCount}\nSupplier receipts: ${receiptCount}\n\nThese are merchant-submitted records. They are not independently verified and are not a credit score or lending decision.\n\nSend SALES, WEEKLY, EXPENSE or STOCK to add an activity record.\nReply UPDATE for a daily report flow.`
     )
+  }
   }
 
   let { data: session } = await supabase.from("bot_sessions").select("*").eq("phone", phone).single()
@@ -237,7 +229,7 @@ serve(async (req) => {
         }).select("id").single()
         await supabase.from("activity_history").insert({ business_id: newBiz.id, activity_type: 'onboarding_completed', metadata: { phone } })
         await supabase.from("bot_sessions").delete().eq("phone", phone)
-        return reply("✅ Your Credo profile is live! Send SALES, RECEIPT, or EXPENSE to build your trust. Reply STATUS anytime.")
+        return reply("✅ Your basic Credo business profile is ready. Send SALES, WEEKLY, EXPENSE or STOCK to record activity. Reply STATUS for a summary.")
       }
       for (let i = 0; i < numMedia; i++) {
         const recUrl = form.get(`MediaUrl${i}`)?.toString()
@@ -253,7 +245,7 @@ serve(async (req) => {
       }).select("id").single()
       await supabase.from("activity_history").insert({ business_id: newBiz2.id, activity_type: 'onboarding_completed', metadata: { phone } })
       await supabase.from("bot_sessions").delete().eq("phone", phone)
-      return reply("✅ Onboarding complete with receipts! Your trust profile is now building. Reply STATUS.")
+      return reply("✅ Your basic Credo business profile is ready. Reply STATUS for an activity summary.")
     }
     default:
       return reply("I didn't understand. Reply HELP for options.")
