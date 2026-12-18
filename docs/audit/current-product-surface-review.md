@@ -50,6 +50,10 @@ The privacy notice and terms are marked under review. The former data-compliance
 
 The root migration chain, schema contract and two-synthetic-merchant tenant-isolation test passed in isolated local Supabase CI on 18 December 2026. The test verified own-row visibility, cross-merchant insert rejection, blocked direct activity-table writes, idempotent sales/expense retries, stock purchases, movements, physical-count reconciliation, immutable ledger protections, and protection against cross-merchant business updates. The same root-chain CI run passed PostgreSQL 17 concurrency tests 3/3 and multi-item/isolation tests 30/30, including zero deadlocks and ledger reconciliation. This is isolated technical evidence, not a live production audit.
 
+## Deployment boundary
+
+All changes described in this review are on the `credo-merchant-identity-v1` feature branch. They have not been merged to `main`, deployed as the production Vercel application, or applied to the hosted Supabase project. No production merchant rows were modified. The WhatsApp image and receipt-upload pause exists only in this branch; the currently deployed WhatsApp function remains unchanged until a separately approved deployment. Do not treat the branch pause as active in production.
+
 ## Root migration security work
 
 A new additive root migration, `20261218170000_harden_public_access_and_storage.sql`, is being validated in isolated local Supabase CI. It removes legacy anonymous policies, enables RLS across the nine application tables, applies owner-scoped authenticated policies, revokes anonymous/public execution on public-schema RPCs, and grants authenticated execution only to the three current merchant RPCs. It also creates an empty private admin registry and a narrowly scoped admin-check function. It does not update or delete merchant rows.
