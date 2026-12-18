@@ -18,6 +18,10 @@ test("public Credo claims describe the current product without promising loans o
   assert.match(landing, /does not currently declare full POPIA compliance/);
   assert.match(landing, /Privacy Notice \(Under Review\)/);
   assert.match(landing, /Data Protection Status/);
+  assert.match(landing, /rpc\('create_revenue_entry'/);
+  assert.match(landing, /rpc\('create_expense_entry'/);
+  assert.match(landing, /Recent activity/);
+  assert.doesNotMatch(landing, /from\('revenue_entries'\)\.insert|from\('expense_entries'\)\.insert/);
 });
 
 test("WhatsApp STATUS reports activity counts, not an unvalidated trust score", () => {
