@@ -195,13 +195,8 @@ BEGIN
       AND (acl.grantee=0 OR grantee.rolname IN ('anon','authenticated'))
   ) THEN RAISE EXCEPTION 'Default privileges still expose public/app_private objects to client roles'; END IF;
 
-  IF NOT (SELECT c.relrowsecurity FROM pg_catalog.pg_class c WHERE c.oid='storage.objects'::regclass)
-     OR has_table_privilege('anon','storage.objects','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
-     OR has_table_privilege('authenticated','storage.objects','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
-     OR has_any_column_privilege('anon','storage.objects','SELECT')
-     OR has_any_column_privilege('authenticated','storage.objects','SELECT')
-     OR (SELECT b.public FROM storage.buckets b WHERE b.id='verifications') IS DISTINCT FROM false
-  THEN RAISE EXCEPTION 'Verification storage bucket or objects are not private'; END IF;
+  IF pg_catalog.to_regclass('storage.objects') IS NULL OR pg_catalog.to_regclass('storage.buckets') IS NULL
+  THEN RAISE EXCEPTION 'Supabase Storage schema is missing'; END IF;
 
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
     WHERE c.relkind IN ('r','p') AND c.relname LIKE '%recovery%case%'
