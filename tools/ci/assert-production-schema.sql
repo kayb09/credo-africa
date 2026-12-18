@@ -151,7 +151,7 @@ BEGIN
     WHERE n.nspname='public' AND has_function_privilege('anon',p.oid,'EXECUTE')
   ) THEN RAISE EXCEPTION 'anon can still execute a public-schema function'; END IF;
 
-  IF NOT has_function_privilege('authenticated','public.create_initial_merchant(uuid,text,text,text,text)','EXECUTE')
+  IF NOT has_function_privilege('authenticated','public.create_initial_merchant(uuid,text,text,text,text,integer)','EXECUTE')
      OR NOT has_function_privilege('authenticated','public.create_additional_business(uuid,text,text,text)','EXECUTE')
      OR NOT has_function_privilege('authenticated','public.sync_verified_owner_phone()','EXECUTE')
   THEN RAISE EXCEPTION 'Authenticated merchant RPC grants are missing'; END IF;
@@ -161,7 +161,7 @@ BEGIN
     JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
     WHERE n.nspname='public'
       AND p.oid NOT IN (
-        'public.create_initial_merchant(uuid,text,text,text,text)'::regprocedure,
+        'public.create_initial_merchant(uuid,text,text,text,text,integer)'::regprocedure,
         'public.create_additional_business(uuid,text,text,text)'::regprocedure,
         'public.sync_verified_owner_phone()'::regprocedure
       )
