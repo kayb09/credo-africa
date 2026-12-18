@@ -1,4 +1,5 @@
 -- Exercises the root migration chain's actual tenant policies with disposable rows.
+-- Covers merchant activity RPCs plus stock, purchasing, movements and physical counts.
 BEGIN;
 
 INSERT INTO auth.users (
