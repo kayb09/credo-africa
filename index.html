@@ -127,8 +127,8 @@ function PrivacyPage() {
       <h2>1. Information currently processed</h2>
       <ul>
         <li><strong>Web account and profile:</strong> sign-in email or phone handled through Supabase Auth, full name, business name, business category, trading location and years operating.</li>
-        <li><strong>WhatsApp activity:</strong> WhatsApp phone number, business details, sales and weekly sales amounts, expense and stock amounts, dates, categories and supplier receipt information.</li>
-        <li><strong>WhatsApp images:</strong> the current bot flow asks for an ID or passport image, a selfie holding the document, stall/shop and owner-at-stall photos, and optional supplier receipt images. This collection flow is under privacy and consent review.</li>
+        <li><strong>WhatsApp activity:</strong> WhatsApp phone number, business details, sales and weekly sales amounts, expense and stock amounts, dates and categories. Image and receipt uploads are paused in this branch pending consent and retention controls.</li>
+        <li><strong>WhatsApp images:</strong> earlier versions of the WhatsApp bot requested an ID or passport image, a selfie holding the document, stall/shop and owner-at-stall photos, and optional supplier receipt images. The current branch pauses image and receipt uploads while consent and retention controls are completed.</li>
       </ul>
       <h2>2. Why information is used</h2>
       <p>Information is used to create and manage accounts and business profiles, record merchant-submitted business activity, operate the current service and maintain security. Merchant-submitted records are not independently verified merely because they are recorded. The current web release does not generate a validated trust score or make lending decisions.</p>
@@ -174,8 +174,8 @@ function DataCompliancePage() {
       <ul>
         <li>Web account creation and sign-in using supported email, phone and Google Auth methods.</li>
         <li>Basic owner and business profile fields.</li>
-        <li>WhatsApp recording of merchant-submitted sales, weekly sales, expenses, stock spending and supplier activity.</li>
-        <li>The current WhatsApp onboarding flow requests identity-document and selfie images, business photos and optional receipt images.</li>
+        <li>WhatsApp recording of merchant-submitted sales, weekly sales, expenses and stock spending.</li>
+        <li>Earlier versions of WhatsApp onboarding requested identity-document and selfie images, business photos and receipt images. The current branch pauses image and receipt uploads pending consent and retention controls.</li>
       </ul>
       <h2>Open data-protection work</h2>
       <ul>
@@ -214,7 +214,7 @@ function PublicLanding({ onStartOnboarding }) {
             A stronger business<br/><span style={{color:C.green}}>record of your work</span><br/>for Africa's informal economy
           </h1>
           <p style={{fontSize:'1.1rem',color:C.muted,maxWidth:560,margin:'0 auto 2.5rem',lineHeight:1.75}}>
-            Credo is building a clearer record of business activity for informal merchants. The current web app supports secure accounts and basic business profiles. WhatsApp can record merchant-submitted sales, expenses and supplier receipts. These records are not independently verified and do not create a credit score or guarantee access to finance.
+            Credo is building a clearer record of business activity for informal merchants. The current web app supports secure accounts and basic business profiles. WhatsApp can record merchant-submitted sales, weekly sales, expenses and stock spending. These records are not independently verified and do not create a credit score or guarantee access to finance.
           </p>
           <div style={{display:'flex',gap:12,justifyContent:'center',flexWrap:'wrap'}}>
             <button onClick={onStartOnboarding} style={{background:C.green,color:'#000',border:'none',padding:'14px 32px',borderRadius:10,fontWeight:700,fontSize:15,cursor:'pointer'}}>Start Onboarding →</button>
@@ -226,7 +226,7 @@ function PublicLanding({ onStartOnboarding }) {
         <div style={{maxWidth:860,margin:'0 auto',textAlign:'center'}}>
           <div style={{fontSize:11,color:C.green,letterSpacing:'0.12em',fontWeight:700,marginBottom:12}}>CURRENT PRODUCT SCOPE</div>
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:'1.5rem'}}>
-            {[{title:'Secure account',desc:'Email, phone and supported sign-in methods.'},{title:'Business profile',desc:'Basic owner and business details.'},{title:'WhatsApp records',desc:'Merchant-submitted sales, expenses and supplier activity.'}].map(item=><div key={item.title}><strong>{item.title}</strong><p style={{fontSize:13,color:C.muted,marginTop:6}}>{item.desc}</p></div>)}
+            {[{title:'Secure account',desc:'Email, phone and supported sign-in methods.'},{title:'Business profile',desc:'Basic owner and business details.'},{title:'WhatsApp records',desc:'Merchant-submitted sales, weekly sales, expenses and stock spending.'}].map(item=><div key={item.title}><strong>{item.title}</strong><p style={{fontSize:13,color:C.muted,marginTop:6}}>{item.desc}</p></div>)}
           </div>
         </div>
       </div>
@@ -236,7 +236,7 @@ function PublicLanding({ onStartOnboarding }) {
           <h2 style={{fontFamily:'DM Serif Display,Georgia,serif',fontSize:'2.4rem',fontWeight:400}}>Three layers. One ecosystem.</h2>
         </div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(250px,1fr))',gap:'1.5rem'}}>
-          {[{num:"01",title:"Business Activity Records",desc:"Record merchant-submitted sales, expenses, weekly sales and supplier activity through WhatsApp.",color:C.green},{num:"02",title:"Evidence Quality",desc:"Credo is developing ways to distinguish self-reported activity from independently confirmed evidence. The current release does not generate a validated trust score.",color:C.gold},{num:"03",title:"Institutional Connections",desc:"Future integrations may let merchants share records with institutions under a clear lawful basis. Credo does not currently lend or offer financial products.",color:C.blue}].map(l=>(
+          {[{num:"01",title:"Business Activity Records",desc:"Record merchant-submitted sales, weekly sales, expenses and stock spending through WhatsApp.",color:C.green},{num:"02",title:"Evidence Quality",desc:"Credo is developing ways to distinguish self-reported activity from independently confirmed evidence. The current release does not generate a validated trust score.",color:C.gold},{num:"03",title:"Institutional Connections",desc:"Future integrations may let merchants share records with institutions under a clear lawful basis. Credo does not currently lend or offer financial products.",color:C.blue}].map(l=>(
             <div key={l.num} className="card" style={{borderTop:`3px solid ${l.color}`}}>
               <div style={{fontSize:10,color:l.color,fontWeight:700,letterSpacing:'0.12em',marginBottom:'1rem'}}>LAYER {l.num}</div>
               <div style={{fontFamily:'DM Serif Display,Georgia,serif',fontSize:'1.15rem',marginBottom:'0.75rem'}}>{l.title}</div>
