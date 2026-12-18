@@ -13,6 +13,10 @@ on:
       - 'tools/ci/seed-stock-concurrency-business.sql'
       - 'tests/20_concurrency.sh'
       - 'tests/30_multi_item.sh'
+      - 'index.html'
+      - 'identity-auth.js'
+      - 'playwright.config.js'
+      - 'tests/browser/**'
   pull_request:
     branches:
       - credo-merchant-identity-v1
@@ -25,6 +29,10 @@ on:
       - 'tools/ci/seed-stock-concurrency-business.sql'
       - 'tests/20_concurrency.sh'
       - 'tests/30_multi_item.sh'
+      - 'index.html'
+      - 'identity-auth.js'
+      - 'playwright.config.js'
+      - 'tests/browser/**'
       - 'docs/audit/recovery-policy-approval-matrix.md'
 
 permissions:
@@ -104,6 +112,29 @@ jobs:
           bash -n tests/20_concurrency.sh tests/30_multi_item.sh
           bash tests/20_concurrency.sh postgres
           bash tests/30_multi_item.sh postgres
+
+      - name: Set up Node.js for browser verification
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install Playwright and Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-save --package-lock=false @playwright/test@1.58.2 @supabase/supabase-js@2.120.1
+          npx playwright install --with-deps chromium
+
+      - name: Run full merchant workflow in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          export SUPABASE_URL="$API_URL"
+          export SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-${ANON_KEY:-}}"
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_PUBLISHABLE_KEY"
+          npx playwright test tests/browser/merchant-workflows.spec.js --config=playwright.config.js
 
       - name: Stop disposable local Supabase
         if: always()
