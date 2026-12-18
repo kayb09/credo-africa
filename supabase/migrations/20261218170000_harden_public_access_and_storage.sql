@@ -1,5 +1,6 @@
 -- Promote the tested public-schema security controls into the root migration chain.
 -- Additive policy/privilege changes only. No merchant rows are updated or deleted.
+-- CI follows this migration with schema and two-merchant tenant-isolation assertions.
 BEGIN;
 
 DO $preflight$
