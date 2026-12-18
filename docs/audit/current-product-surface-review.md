@@ -13,7 +13,7 @@ The web application currently supports:
 - Viewing the signed-in owner's business profiles.
 - Adding another business through the authenticated RPC.
 
-The merchant portal now has a first working daily-activity slice: a merchant can select one of their businesses, record a sale or expense, and view the latest entries and record counts. Writes use owner-checked SECURITY DEFINER RPCs; authenticated clients cannot insert directly into the revenue or expense tables. The portal still does not provide stock counts, supplier purchasing, receipt review or a complete activity-history view.
+The merchant portal now supports a first daily-management workflow: merchants can record sales and expenses, view recent entries, manage stock items and balances, record supplier purchases, post stock movements, and submit physical counts. Sales and expense writes use owner-checked, request-idempotent SECURITY DEFINER RPCs; authenticated clients cannot insert directly into those tables. Stock and purchasing use RLS-scoped tables, append-only ledgers, server-side triggers, and request IDs for retry reconciliation. The portal still lacks supplier directories, purchase orders, bulk-buying coordination, shared-delivery workflows, automated demand forecasting, and a complete activity-history view.
 
 ## WhatsApp experience
 
@@ -48,7 +48,7 @@ The privacy notice and terms are marked under review. The former data-compliance
 6. Run end-to-end tests using synthetic test merchants, then prepare a truthful investor walkthrough.
 
 
-The root migration chain, schema contract and two-synthetic-merchant tenant-isolation test passed in isolated local Supabase CI on 18 December 2026. The test verified own-row visibility, cross-merchant insert rejection, blocked direct table writes and protection against cross-merchant business updates. This is isolated technical evidence, not a live production audit.
+The root migration chain, schema contract and two-synthetic-merchant tenant-isolation test passed in isolated local Supabase CI on 18 December 2026. The test verified own-row visibility, cross-merchant insert rejection, blocked direct activity-table writes, idempotent sales/expense retries, stock purchases, movements, physical-count reconciliation, immutable ledger protections, and protection against cross-merchant business updates. The same root-chain CI run passed PostgreSQL 17 concurrency tests 3/3 and multi-item/isolation tests 30/30, including zero deadlocks and ledger reconciliation. This is isolated technical evidence, not a live production audit.
 
 ## Root migration security work
 
