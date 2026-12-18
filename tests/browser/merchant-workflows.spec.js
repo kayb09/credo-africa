@@ -41,6 +41,7 @@ test("merchant completes sales, expenses, inventory, purchase, movement and phys
 
   await expect(page.getByRole("heading", { name: "Welcome, E2E Merchant" })).toBeVisible({ timeout: 20000 });
   await expect(page.getByRole("heading", { name: "Business activity" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stock and purchasing" })).toBeVisible({ timeout: 15000 });
 
   await page.getByLabel("Amount (ZAR)").fill("125.50");
   await page.getByRole("button", { name: "Save activity" }).click();
