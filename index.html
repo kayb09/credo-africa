@@ -670,6 +670,8 @@ function MerchantPortal({ session, onSignOut }) {
   const addLock = useRef(false);
   const addRequestId = useRef(null);
   const entryLock = useRef(false);
+  const activityRequestId = useRef(null);
+  const activityRequestSignature = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -779,19 +781,32 @@ function MerchantPortal({ session, onSignOut }) {
       setActivityError('Enter a valid amount greater than zero and a date.');
       return;
     }
+    const requestSignature = JSON.stringify({
+      type:entryType, businessId:selectedBusinessId, amount, date:entryDate,
+      category:entryType==='expense'?expenseCategory:null,
+      notes:entryType==='expense'?(expenseNotes.trim()||null):null
+    });
+    if (!activityRequestId.current || activityRequestSignature.current !== requestSignature) {
+      activityRequestId.current = window.crypto.randomUUID();
+      activityRequestSignature.current = requestSignature;
+    }
     entryLock.current = true;
     setSavingEntry(true);
     setActivityError('');
     try {
       const result = entryType === 'sale'
         ? await supabaseClient.rpc('create_revenue_entry', {
+            p_request_id:activityRequestId.current,
             p_business_id:selectedBusinessId, p_amount:amount, p_entry_date:entryDate
           })
         : await supabaseClient.rpc('create_expense_entry', {
+            p_request_id:activityRequestId.current,
             p_business_id:selectedBusinessId, p_amount:amount, p_expense_date:entryDate,
             p_category:expenseCategory, p_notes:expenseNotes.trim()||null
           });
       if (result.error) throw result.error;
+      activityRequestId.current = null;
+      activityRequestSignature.current = null;
       setEntryAmount('');
       setExpenseNotes('');
       setActivityReloadKey(value=>value+1);
