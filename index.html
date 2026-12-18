@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Credo Africa: Financial Identity Platform</title>
+<title>Credo Africa | Business Trust Infrastructure</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="./identity-auth.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
@@ -119,20 +119,29 @@ function PrivacyPage() {
   const goHome = () => window.location.hash = '';
   return (
     <div className="legal-page">
-      <a className="back-link" onClick={goHome}>← Back to Home</a>
-      <h1>Privacy Policy</h1>
-      <p><strong>Effective Date:</strong> 1 June 2026</p>
-      <p><strong>Data Controller:</strong> K2026333209 T/a Credo Africa (Pty) Ltd, Reg No. K2026/333209/07, South Africa. Contact:{" "}<a href="mailto:credoafricaidentity@gmail.com">credoafricaidentity@gmail.com</a>, +27 70 515 1771.</p>
-      <h2>1. Information We Collect</h2>
-      <ul><li><strong>Identity & business data:</strong> full name, phone number, business name, category, location, years operating, social media links, South African ID/passport photos, selfies, proof of address.</li><li><strong>Transactional & behavioural data:</strong> weekly revenue figures, supplier receipts, inventory purchase slips, invoices, stall/product images.</li><li><strong>Technical data:</strong> device information, browser logs, IP address, approximate location (derived from IP), page interactions, timestamps.</li></ul>
-      <h2>2. Purpose of Processing</h2><p>Your data is used solely to create and maintain your Credo trust profile, assess and update your credibility score, provide personalised insights, connect you with financial service providers (with your consent), improve platform security, prevent fraud, and comply with legal obligations.</p>
-      <h2>3. Legal Basis (POPIA)</h2><p>We process your data based on your explicit consent (Section 11 of POPIA). You may withdraw consent at any time.</p>
-      <h2>4. Data Retention</h2><p>We retain your personal data for as long as your account is active. Transactional data may be retained for up to 5 years after account closure for auditing and legal compliance.</p>
-      <h2>5. Your Rights</h2><p>You have the right to access, correct, delete, or port your data. Email{" "}<a href="mailto:credoafricaidentity@gmail.com">credoafricaidentity@gmail.com</a>. We respond within 30 days.</p>
-      <h2>6. Data Sharing</h2><p>We do not sell your data. We may share anonymised, aggregated data with lenders or partners only with your explicit consent.</p>
-      <h2>7. Security</h2><p>We implement technical and organisational measures to protect your data against unauthorised access, loss, or misuse.</p>
-      <h2>8. Cookies & Tracking</h2><p>We use essential cookies and local storage to remember your preferences and consent. No third‑party advertising trackers are used.</p>
-      <h2>9. Changes</h2><p>We will notify you of any changes to this policy by updating the date above and, where appropriate, via WhatsApp or email.</p>
+      <a className="back-link" onClick={goHome}>Back to Home</a>
+      <h1>Privacy Notice (Under Review)</h1>
+      <p><strong>Last reviewed:</strong> 18 December 2026</p>
+      <p><strong>Responsible party:</strong> K2026333209 T/a Credo Africa (Pty) Ltd, Reg No. K2026/333209/07, South Africa. Contact: <a href="mailto:credoafricaidentity@gmail.com">credoafricaidentity@gmail.com</a>.</p>
+      <p>This notice is being updated to describe the web and WhatsApp services accurately. It is not a certificate of POPIA compliance or a legal opinion. Credo is reviewing its consent, retention, deletion, operator and cross-border data arrangements before wider onboarding.</p>
+      <h2>1. Information currently processed</h2>
+      <ul>
+        <li><strong>Web account and profile:</strong> sign-in email or phone handled through Supabase Auth, full name, business name, business category, trading location and years operating.</li>
+        <li><strong>WhatsApp activity:</strong> WhatsApp phone number, business details, sales and weekly sales amounts, expense and stock amounts, dates, categories and supplier receipt information.</li>
+        <li><strong>WhatsApp images:</strong> the current bot flow asks for an ID or passport image, a selfie holding the document, stall/shop and owner-at-stall photos, and optional supplier receipt images. This collection flow is under privacy and consent review.</li>
+      </ul>
+      <h2>2. Why information is used</h2>
+      <p>Information is used to create and manage accounts and business profiles, record merchant-submitted business activity, operate the current service and maintain security. Merchant-submitted records are not independently verified merely because they are recorded. The current web release does not generate a validated trust score or make lending decisions.</p>
+      <h2>3. Consent and lawful basis</h2>
+      <p>Credo is formalising a versioned consent process for its web and WhatsApp channels. Do not submit identity documents, selfies or other sensitive images until Credo has presented the approved notice and consent process. Use of the service must not be treated as consent to future institutional sharing.</p>
+      <h2>4. Retention and deletion</h2>
+      <p>A complete, verified retention and deletion schedule for account data, WhatsApp records and uploaded images is still being finalised. Credo will not claim a fixed retention period until the schedule and deletion controls have been verified.</p>
+      <h2>5. Service providers and data location</h2>
+      <p>The current product uses Supabase for authentication, database and storage services, and Twilio for WhatsApp messaging and media delivery. The exact hosting region, sub-processors and cross-border transfer arrangements are being verified. This notice does not claim that all data is stored in the European Union.</p>
+      <h2>6. Requests and questions</h2>
+      <p>For questions or to request access, correction or deletion of information, contact <a href="mailto:credoafricaidentity@gmail.com">credoafricaidentity@gmail.com</a>. Credo is formalising its request-handling procedure and will respond in accordance with applicable law.</p>
+      <h2>7. Updates</h2>
+      <p>This notice must be reviewed by South African privacy counsel and updated after the consent, retention, operator and cross-border arrangements are confirmed.</p>
     </div>
   );
 }
@@ -140,20 +149,17 @@ function TermsPage() {
   const goHome = () => window.location.hash = '';
   return (
     <div className="legal-page">
-      <a className="back-link" onClick={goHome}>← Back to Home</a>
-      <h1>Terms of Service</h1>
-      <p><strong>Last updated:</strong> 1 June 2026</p>
-      <p>These Terms govern your use of the Credo Africa platform, operated by K2026333209 T/a Credo Africa (Pty) Ltd (Reg. K2026/333209/07). Contact:{" "}<a href="mailto:credoafricaidentity@gmail.com">credoafricaidentity@gmail.com</a>.</p>
-      <h2>1. Eligibility</h2><p>You must be at least 18 years old and own/operate a business in South Africa.</p>
-      <h2>2. Account & Verification</h2><p>You agree to provide accurate and complete information during onboarding. You must not impersonate others or submit fraudulent documents.</p>
-      <h2>3. Platform Use</h2><p>Credo provides a trust infrastructure service. It is not a lending or credit product. Your trust score is an indicator based on the data you provide.</p>
-      <h2>4. Data & Privacy</h2><p>Your use is subject to our{" "}<a href="#privacy">Privacy Policy</a>. You grant us a limited license to process your uploaded data for providing the service.</p>
-      <h2>5. Prohibited Conduct</h2><p>You may not upload false, misleading, or malicious content. We reserve the right to suspend or terminate accounts that violate these terms.</p>
-      <h2>6. Intellectual Property</h2><p>The Credo brand, logo, and platform are owned by Credo Africa (Pty) Ltd. You may not copy, modify, or redistribute them without permission.</p>
-      <h2>7. Limitation of Liability</h2><p>To the fullest extent permitted by law, Credo Africa shall not be liable for any indirect or consequential damages arising from your use. Our total liability is limited to the amount you have paid us (currently zero, because this service is free).</p>
-      <h2>8. Termination</h2><p>You may stop using the service at any time. We may terminate or suspend access if you breach these Terms.</p>
-      <h2>9. Governing Law</h2><p>These Terms are governed by the laws of the Republic of South Africa.</p>
-      <h2>10. Changes</h2><p>We may update these Terms. Continued use after changes constitutes acceptance.</p>
+      <a className="back-link" onClick={goHome}>Back to Home</a>
+      <h1>Terms of Service (Under Review)</h1>
+      <p><strong>Last reviewed:</strong> 18 December 2026</p>
+      <p>These draft terms describe the current Credo service operated by K2026333209 T/a Credo Africa (Pty) Ltd, Reg No. K2026/333209/07. Contact: <a href="mailto:credoafricaidentity@gmail.com">credoafricaidentity@gmail.com</a>.</p>
+      <h2>1. Eligibility</h2><p>The current service is intended for adults who own or operate a business in South Africa.</p>
+      <h2>2. Account and information</h2><p>You are responsible for providing accurate information and protecting access to your account. Do not submit another person\'s identity documents or business records without authority.</p>
+      <h2>3. What Credo currently provides</h2><p>Credo provides account access, basic business profiles and WhatsApp-based business activity recording. Merchant-submitted records are not independently verified merely because they are recorded. The current release does not generate a validated trust score, make credit decisions, lend money or guarantee access to finance.</p>
+      <h2>4. Data and privacy</h2><p>Use of the service is subject to the <a href="#privacy">Privacy Notice</a>. The privacy notice, consent flow and retention controls are under review. Do not submit sensitive images until the approved notice and consent process is presented.</p>
+      <h2>5. Acceptable use</h2><p>Do not impersonate another person, submit information you are not authorised to provide, interfere with the service or attempt to access another merchant\'s information.</p>
+      <h2>6. Service status</h2><p>Credo is in development and controlled testing. Features may be changed, limited or withdrawn while they are validated. No lending, payment or insurance product is offered by these terms.</p>
+      <h2>7. Governing law and review</h2><p>These draft terms are intended for review under the laws of the Republic of South Africa and must be approved by qualified legal counsel before broader commercial use.</p>
     </div>
   );
 }
@@ -161,18 +167,27 @@ function DataCompliancePage() {
   const goHome = () => window.location.hash = '';
   return (
     <div className="legal-page">
-      <a className="back-link" onClick={goHome}>← Back to Home</a>
-      <h1>Data Compliance Declaration</h1>
-      <p><strong>In compliance with POPIA (Protection of Personal Information Act, 2013)</strong></p>
-      <p>This declaration is issued by K2026333209 T/a Credo Africa (Pty) Ltd, Reg. K2026/333209/07, South Africa.</p>
-      <h2>1. Responsible Party</h2><p>Credo Africa (Pty) Ltd is the responsible party for all personal data processed through the Credo platform. Contact:{" "}<a href="mailto:credoafricaidentity@gmail.com">credoafricaidentity@gmail.com</a>.</p>
-      <h2>2. Data Collection Summary</h2><ul><li><strong>Categories:</strong> identity, contact, business, transactional, technical.</li><li><strong>Purposes:</strong> financial identity building, credibility scoring, service improvement, fraud prevention.</li><li><strong>Retention:</strong> active account + 5 years post‑closure.</li><li><strong>Legal basis:</strong> consent (POPIA Section 11).</li></ul>
-      <h2>3. Analytics & Logging</h2><p>We collect server logs (IP address, timestamp, URL accessed) for security and performance monitoring. Retained for 12 months.</p>
-      <h2>4. Location Data</h2><p>We derive approximate location from your IP address. No precise GPS location is collected without explicit permission.</p>
-      <h2>5. Cross‑Border Transfer</h2><p>Data is stored on secure servers in the European Union. Adequate safeguards are in place per POPIA.</p>
-      <h2>6. Security Measures</h2><p>Encryption in transit (TLS) and at rest, strict access controls, regular security assessments.</p>
-      <h2>7. Data Subject Rights</h2><p>Request access, rectification, deletion, or restriction via{" "}<a href="mailto:credoafricaidentity@gmail.com">credoafricaidentity@gmail.com</a>.</p>
-      <h2>8. Complaints</h2><p>Lodge complaints with the Information Regulator of South Africa:{" "}<a href="https://www.justice.gov.za/inforeg/" target="_blank">justice.gov.za/inforeg</a>.</p>
+      <a className="back-link" onClick={goHome}>Back to Home</a>
+      <h1>Data Protection Status</h1>
+      <p><strong>Credo does not currently declare full POPIA compliance.</strong> This page is a transparent product-status notice, not a compliance certificate, legal opinion or substitute for a privacy notice.</p>
+      <h2>Current product</h2>
+      <ul>
+        <li>Web account creation and sign-in using supported email, phone and Google Auth methods.</li>
+        <li>Basic owner and business profile fields.</li>
+        <li>WhatsApp recording of merchant-submitted sales, weekly sales, expenses, stock spending and supplier activity.</li>
+        <li>The current WhatsApp onboarding flow requests identity-document and selfie images, business photos and optional receipt images.</li>
+      </ul>
+      <h2>Open data-protection work</h2>
+      <ul>
+        <li>Versioned consent notices and auditable consent records for each channel.</li>
+        <li>Verified retention, deletion, backup-expiry and legal-hold procedures.</li>
+        <li>Confirmation of Supabase and Twilio operator terms, hosting regions and cross-border arrangements.</li>
+        <li>Documented access, correction, deletion, objection and complaint handling.</li>
+        <li>Independent review of the identity-image collection and security controls.</li>
+      </ul>
+      <p>These items must be completed and reviewed before Credo represents the platform as fully POPIA compliant or expands sensitive-data collection. No validated credit score or lending decision is generated by the current web release.</p>
+      <h2>Contact</h2>
+      <p>For data-protection questions, contact <a href="mailto:credoafricaidentity@gmail.com">credoafricaidentity@gmail.com</a>. Complaints may also be directed to the <a href="https://inforegulator.org.za/" target="_blank" rel="noreferrer">Information Regulator of South Africa</a>.</p>
     </div>
   );
 }
@@ -196,10 +211,10 @@ function PublicLanding({ onStartOnboarding }) {
             BUILDING AFRICA'S FINANCIAL IDENTITY LAYER
           </div>
           <h1 style={{fontSize:'clamp(2.4rem,5.5vw,4.2rem)',fontFamily:'DM Serif Display,Georgia,serif',fontWeight:400,lineHeight:1.08,margin:'0 0 1.5rem',letterSpacing:'-0.02em'}}>
-            The infrastructure that<br/><span style={{color:C.green}}>unlocks capital</span> for<br/>Africa's informal economy
+            A stronger business<br/><span style={{color:C.green}}>record of your work</span><br/>for Africa's informal economy
           </h1>
           <p style={{fontSize:'1.1rem',color:C.muted,maxWidth:560,margin:'0 auto 2.5rem',lineHeight:1.75}}>
-            Credo turns everyday transactions into a credit identity. That connects millions of informal SMEs to capital, insurance and financial services.
+            Credo is building a clearer record of business activity for informal merchants. The current web app supports secure accounts and basic business profiles. WhatsApp can record merchant-submitted sales, expenses and supplier receipts. These records are not independently verified and do not create a credit score or guarantee access to finance.
           </p>
           <div style={{display:'flex',gap:12,justifyContent:'center',flexWrap:'wrap'}}>
             <button onClick={onStartOnboarding} style={{background:C.green,color:'#000',border:'none',padding:'14px 32px',borderRadius:10,fontWeight:700,fontSize:15,cursor:'pointer'}}>Start Onboarding →</button>
@@ -207,27 +222,12 @@ function PublicLanding({ onStartOnboarding }) {
           </div>
         </div>
       </div>
-      <div style={{padding:'3rem 2rem',background:C.surface,borderTop:`1px solid ${C.border}`,borderBottom:`1px solid ${C.border}`}}>
-        <h2 style={{textAlign:'center',fontFamily:'DM Serif Display',fontSize:'2rem',fontWeight:400,marginBottom:'2rem'}}>For Your Business</h2>
-        <div style={{maxWidth:900,margin:'0 auto',display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:'1.5rem'}}>
-          {[
-            {title:"Build a Financial Identity",desc:"Every transaction and receipt you upload creates a verifiable trust record. This becomes your digital CV for lenders.",icon:"📈"},
-            {title:"Access Real Loans",desc:"When your trust score is high enough, we connect you to lenders who will offer better rates than the informal market.",icon:"💰"},
-            {title:"No Paperwork, Just WhatsApp",desc:"No forms, no bank visits. Just send photos of your sales book and receipts via WhatsApp. We handle the rest.",icon:"📱"}
-          ].map((b,i)=>(
-            <div key={i} className="card" style={{textAlign:'center'}}>
-              <div style={{fontSize:'2.5rem',marginBottom:'0.75rem'}}>{b.icon}</div>
-              <div style={{fontWeight:700,marginBottom:'0.5rem'}}>{b.title}</div>
-              <div style={{fontSize:13,color:C.muted,lineHeight:1.6}}>{b.desc}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-      <div style={{padding:'3rem 2rem',background:C.surface,borderTop:`1px solid ${C.border}`,borderBottom:`1px solid ${C.border}`}}>
-        <div style={{maxWidth:860,margin:'0 auto',display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:'2rem'}}>
-          {[{val:"R3.2T",label:"Informal economy"},{val:"6.4M",label:"Unbanked SMEs"},{val:"82%",label:"Loan rejection rate"},{val:"54",label:"AfCFTA markets"}].map(s=>(
-            <div key={s.label} style={{textAlign:'center'}}><div style={{fontSize:'2.4rem',fontFamily:'DM Serif Display,Georgia,serif',color:C.green,marginBottom:4}}>{s.val}</div><div style={{fontSize:13,color:C.muted}}>{s.label}</div></div>
-          ))}
+      <div style={{padding:'3rem 2rem',background:C.surface,borderTop:'1px solid #26313D',borderBottom:'1px solid #26313D'}}>
+        <div style={{maxWidth:860,margin:'0 auto',textAlign:'center'}}>
+          <div style={{fontSize:11,color:C.green,letterSpacing:'0.12em',fontWeight:700,marginBottom:12}}>CURRENT PRODUCT SCOPE</div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:'1.5rem'}}>
+            {[{title:'Secure account',desc:'Email, phone and supported sign-in methods.'},{title:'Business profile',desc:'Basic owner and business details.'},{title:'WhatsApp records',desc:'Merchant-submitted sales, expenses and supplier activity.'}].map(item=><div key={item.title}><strong>{item.title}</strong><p style={{fontSize:13,color:C.muted,marginTop:6}}>{item.desc}</p></div>)}
+          </div>
         </div>
       </div>
       <div id="how" style={{padding:'6rem 2rem',maxWidth:980,margin:'0 auto'}}>
@@ -236,7 +236,7 @@ function PublicLanding({ onStartOnboarding }) {
           <h2 style={{fontFamily:'DM Serif Display,Georgia,serif',fontSize:'2.4rem',fontWeight:400}}>Three layers. One ecosystem.</h2>
         </div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(250px,1fr))',gap:'1.5rem'}}>
-          {[{num:"01",title:"Embedded Finance Tools",desc:"Capture every transaction, from payments to invoicing to supplier data, and build a live financial footprint without changing how vendors work.",color:C.green},{num:"02",title:"Credit Intelligence Engine",desc:"AI converts behavioral data into risk scores. No pay slips. No branch visits. Pure data-driven creditworthiness updated in real-time.",color:C.gold},{num:"03",title:"Financial Marketplace",desc:"Connect scored SMEs to lenders, insurers, and service providers. Every successful connection earns Credo a commission.",color:C.blue}].map(l=>(
+          {[{num:"01",title:"Business Activity Records",desc:"Record merchant-submitted sales, expenses, weekly sales and supplier activity through WhatsApp.",color:C.green},{num:"02",title:"Evidence Quality",desc:"Credo is developing ways to distinguish self-reported activity from independently confirmed evidence. The current release does not generate a validated trust score.",color:C.gold},{num:"03",title:"Institutional Connections",desc:"Future integrations may let merchants share records with institutions under a clear lawful basis. Credo does not currently lend or offer financial products.",color:C.blue}].map(l=>(
             <div key={l.num} className="card" style={{borderTop:`3px solid ${l.color}`}}>
               <div style={{fontSize:10,color:l.color,fontWeight:700,letterSpacing:'0.12em',marginBottom:'1rem'}}>LAYER {l.num}</div>
               <div style={{fontFamily:'DM Serif Display,Georgia,serif',fontSize:'1.15rem',marginBottom:'0.75rem'}}>{l.title}</div>
@@ -247,12 +247,12 @@ function PublicLanding({ onStartOnboarding }) {
       </div>
       <div id="contact" style={{padding:'5rem 2rem',textAlign:'center'}}>
         <h2 style={{fontFamily:'DM Serif Display,Georgia,serif',fontSize:'2rem',fontWeight:400,marginBottom:'1rem'}}>Ready to build your financial identity?</h2>
-        <p style={{color:C.muted,maxWidth:480,margin:'0 auto 2rem'}}>We're onboarding businesses at Bara Taxi Rank and beyond. Get in touch.</p>
+        <p style={{color:C.muted,maxWidth:480,margin:'0 auto 2rem'}}>Contact Credo to learn about the product and its current pilot status.</p>
         <a href="https://wa.me/27705151771" target="_blank" style={{background:C.green,color:'#000',border:'none',padding:'14px 32px',borderRadius:10,fontWeight:700,fontSize:15,textDecoration:'none'}}>WhatsApp 070 515 1771</a>
       </div>
       <div className="main-footer">
         <span>© 2026 K2026333209 T/a Credo Africa (Pty) Ltd | Reg. K2026/333209/07</span>
-        <span><a href="#privacy">Privacy</a> · <a href="#terms">Terms</a> · <a href="#data-compliance">Data Compliance</a></span>
+        <span><a href="#privacy">Privacy</a> · <a href="#terms">Terms</a> · <a href="#data-compliance">Data Protection Status</a></span>
         <span><a href="mailto:credoafricaidentity@gmail.com">credoafricaidentity@gmail.com</a> · +27 70 515 1771</span>
       </div>
     </div>
