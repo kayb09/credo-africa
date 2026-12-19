@@ -55,7 +55,7 @@ test("merchant completes sales, expenses, inventory, purchase, movement and phys
 
   await expect(page.getByRole("heading", { name: "Stock and purchasing" })).toBeVisible();
   await page.getByPlaceholder("Item name *").fill("Coffee beans");
-  await page.getByPlaceholder("Category").fill("Ingredients");
+  await page.getByPlaceholder("Category", { exact: true }).fill("Ingredients");
   await page.getByPlaceholder("Unit (e.g. kg)").fill("kg");
   await page.getByPlaceholder("Opening quantity").fill("10");
   await page.getByPlaceholder("Minimum quantity").fill("2");
