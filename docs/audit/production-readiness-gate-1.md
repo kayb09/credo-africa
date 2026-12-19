@@ -1,8 +1,8 @@
 # Credo Production Readiness Gate 1
 
-**Date:** 18 December 2026  
-**Branch:** `credo-merchant-identity-v1`  
-**Overall status:** Core technical checks passed in isolated CI; production gate remains **open**.
+**Updated:** 19 December 2026
+**Branch:** `credo-merchant-identity-v1`
+**Overall status:** Core technical checks passed and the hosted staging database is aligned. The production gate remains **open**.
 
 ## Completed technical work
 
@@ -17,38 +17,50 @@
 
 ## Completed isolated CI evidence
 
-The completed root-chain CI run on 18 December passed:
-- Full root migration chain and schema contract.
-- Two-synthetic-merchant tenant isolation, including sales/expense idempotency, stock purchase, stock movement, physical-count variance posting, append-only ledger protections and cross-merchant access rejection.
-- PostgreSQL 17 concurrency regression: **3/3**.
+The 19 December staging-alignment CI run passed in [GitHub Actions run 50462951864](https://github.com/kayb09/credo-africa/actions/runs/50462951864), commit `d5b14fffded2832bd5998b5d2ae11244b1201ec4`:
+
+- Captured staging baseline plus all nine forward-only staging migrations applied successfully to disposable local Supabase.
+- Full schema, privilege, RLS and Storage-boundary assertions passed.
+- Two-merchant tenant-isolation SQL checks passed.
+- PostgreSQL 17 concurrency regression: **3/3**, including 16 clients over 8 seconds, zero failed transactions, zero deadlocks and reconciled stock ledger.
 - Multi-item and transaction-isolation regression: **30/30**.
-- 16-client, 8-second concurrency benchmark with zero deadlocks and reconciled stock balance.
+- Chromium merchant workflow: **1/1**, covering business onboarding, sale, expense, inventory item, supplier purchase, stock movement and physical-count variance reconciliation.
 
-The latest code checkpoint was validated on 19 December 2026:
+The separate Auth integration workflow, including real local email/SMS Auth and Recovery Officer MFA/private role authorization, passed in [GitHub Actions run 50460899977](https://github.com/kayb09/credo-africa/actions/runs/50460899977). It uses its own isolated Supabase and Mailpit setup. Hosted staging Auth delivery/configuration has not yet been tested.
 
-- Root migration chain, schema contract, two-merchant tenant-isolation SQL, PostgreSQL 17 concurrency and multi-item regressions, and the full Chromium merchant journey all passed in [GitHub Actions run 50460899944](https://github.com/kayb09/credo-africa/actions/runs/50460899944), commit `2ce6f5ecfe6587b805fe3a9718c430f5fecb4654`.
-- The separate local Supabase Auth workflow, including Recovery Officer MFA and private role authorization plus Chromium merchant-screen verification, passed in [GitHub Actions run 50460899977](https://github.com/kayb09/credo-africa/actions/runs/50460899977), on the same commit.
-- The isolated security regression workflow passed in [GitHub Actions run 50323501873](https://github.com/kayb09/credo-africa/actions/runs/50323501873).
-- On the café workstation at the same code checkpoint, the product-claims and WhatsApp security tests passed **10/10**, and the Auth client plus Recovery Officer authorization unit tests passed **20/20**.
-- The browser workflow completed **1/1**: synthetic merchant registration, business onboarding, sale, expense, inventory item, supplier purchase, stock movement and physical count with variance reconciliation.
+The earlier isolated security regression workflow passed in [GitHub Actions run 50323501873](https://github.com/kayb09/credo-africa/actions/runs/50323501873). At the 19 December cafÃ© workstation checkpoint, product-claims and WhatsApp security tests passed **10/10**, and Auth client plus Recovery Officer authorization unit tests passed **20/20**.
 
-The only later commit in this branch is this 19 December staging-assessment document; it does not change application code or migrations. The café workstation was fast-forwarded to the branch head and its worktree was clean.
+## Hosted staging database alignment
 
-These results close the isolated technical validation portion of Gate 1. They do not close the hosted staging, Storage, privacy/legal or operational gates below.
+The project `credo-africa-staging` (`hqxgpmopjtgggldolimz`) was aligned using nine forward-only migrations after its documented baseline. The migration files are stored under `supabase/staging/migrations/`, outside the root production migration chain.
+
+Live verification confirms:
+
+- 13 public application tables, all with RLS enabled.
+- Auth-linked merchant identity via `owners.auth_user_id`; businesses remain linked through `businesses.owner_id`.
+- Four stock/purchasing tables and their ownership policies.
+- Anonymous users have no public schema usage or owner-row SELECT access.
+- Service-role identity-table access is column-scoped.
+- All application tables, Auth users, Storage buckets and Storage objects were empty after alignment.
+- No Storage bucket or Storage policy was created.
+
+The linter reports no critical-severity findings. It reports five warnings for authenticated execution of the intended `SECURITY DEFINER` merchant RPCs. Their definitions were reviewed: each uses an empty search path, requires `auth.uid()`, and performs account/ownership checks; anonymous execution is denied. These warnings are documented in `docs/audit/staging-environment-assessment-20261219.md` and still require independent production sign-off.
+
+The staging database alignment does not mean the hosted staging application has passed Auth delivery or browser acceptance. The browser workflow above ran against the disposable local database built from the exact staging baseline and migration files. No test accounts were created in hosted staging.
 
 ## Remaining production gates
 
-1. **Full stock UI end-to-end test:** run the add-item, purchase, movement and physical-count forms against a disposable local/staging merchant account. The backend SQL, RLS and concurrency contracts are tested; this is not a substitute for exercising every form in a browser.
-2. **Storage review:** inspect bucket visibility, object ownership, signed URL rules, old receipt/image objects, deletion and backup expiry. Uploads remain paused in this branch.2. **Storage review:** the historical migration `20261016053445_onboarding_upload_and_activity_policies.sql` creates an anonymous `INSERT` policy on `storage.objects` for bucket `verifications`. The root hardening migration intentionally leaves Storage-owned policies unchanged. An authorized Storage operator must remove that legacy policy, confirm the bucket is private, inspect signed URL rules and existing objects, and verify deletion/backup expiry. The hosted bucket's current visibility has not been checked. Uploads remain paused in this branch only.
+1. **Hosted staging Auth acceptance:** verify email confirmation/SMTP, phone OTP provider configuration, admin MFA and the complete merchant browser journey using controlled synthetic staging users.
+2. **Storage review:** design and test private buckets, object ownership, signed URL rules, old receipt/image objects, deletion and backup expiry. No staging bucket currently exists. The production Storage state has not been inspected. Uploads remain paused.
 3. **Privacy operations:** implement and test consent capture, retention enforcement, deletion workflows, legal holds, backup expiry and access-log review.
-4. **South African legal review:** confirm the POPIA role allocation, lawful basis, operator contracts, cross-border processing and the regulatory treatment of any future credit-assessment or institutional data-sharing model. No POPIA-compliance certification or credit-bureau classification is claimed.
+4. **South African legal review:** confirm POPIA role allocation, lawful basis, operator contracts, cross-border processing and the regulatory treatment of any future credit-assessment or institutional data-sharing model. No POPIA-compliance certification or credit-bureau classification is claimed.
 5. **Operational controls:** complete admin MFA and role lifecycle, incident response, monitoring, restore testing and documented support procedures.
-6. **Staging release:** only after the above reviews, deploy to a separate staging project with synthetic data and run a complete browser-based merchant journey.
+6. **Security sign-off:** independently review the five intentional `SECURITY DEFINER` linter warnings and confirm the least-privilege RPC contract before production release.
 
 ## Deployment and data boundary
 
-All work is on `credo-merchant-identity-v1`. It has not been merged to `main`, deployed to the production Vercel application or applied to the hosted Supabase project. No production merchant rows were changed. The production WhatsApp function and its current upload behaviour remain unchanged.
+All work remains on `credo-merchant-identity-v1`. It has not been merged to `main`, deployed to the production Vercel application or applied to the production Supabase project. The staging project was the only hosted database changed. No production merchant rows, Storage buckets or objects were changed. The production WhatsApp function and its current upload behaviour remain unchanged.
 
 ## Decision
 
-**Do not describe Credo as production-ready yet.** The isolated technical foundation is substantially stronger, and the core merchant activity and stock workflows now exist in the feature branch. The next release candidate must pass the full browser journey in staging and the privacy, storage, operational and legal gates before production deployment or investor claims of production readiness.
+**Do not describe Credo as production-ready yet.** The core technical foundation has passed isolated CI and the hosted staging database schema is aligned. The next release candidate must pass hosted Auth/merchant acceptance and the privacy, Storage, operational and legal gates before production deployment or investor claims of production readiness.

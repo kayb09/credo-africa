@@ -9,12 +9,19 @@ included in the production migration chain or run against production.
 - Ref: `hqxgpmopjtgggldolimz`
 - Starting migration: `20261124135801_staging_public_schema_baseline`
 - The live staging project was inspected read-only on 19 December 2026.
-- All nine baseline public tables were empty; no Storage buckets or objects existed.
-- The live migration ledger contained only the baseline entry.
+- All nine baseline public tables were empty; there were no Auth users, Storage
+  buckets or Storage objects.
+- The live migration ledger initially contained only the baseline entry.
+
+**Applied:** 19 December 2026. All nine files below were successfully applied to
+`credo-africa-staging` and recorded in its migration ledger. Do not reapply them
+to this already-aligned target. The current ledger and acceptance evidence are
+recorded in `docs/audit/staging-environment-assessment-20261219.md`.
 
 ## Forward sequence
 
-Apply the files in filename order, after the baseline is already present:
+For a fresh staging project with the same documented baseline, apply the files
+in filename order, after the baseline is already present:
 
 1. Restore `USAGE` on schema `public` to authenticated users only. This is
    required because the staging baseline explicitly revoked schema traversal.
@@ -50,17 +57,22 @@ is explicit and isolated from the production migration directory.
 `.github/workflows/staging-alignment-local.yml` applies the captured staging
 baseline and these files to a disposable local Supabase instance, then runs the
 schema/privilege assertions, tenant-isolation checks, stock concurrency and
-multi-item regressions, and merchant browser tests. The workflow checks that
-it has no hosted Supabase link and refuses a non-loopback database URL.
+multi-item regressions, and the merchant browser journey. The workflow checks
+that it has no hosted Supabase link and refuses a non-loopback database URL.
+
+The hosted staging schema was separately checked after application. The exact
+results, linter review and outstanding gates are in
+`docs/audit/staging-environment-assessment-20261219.md`.
 
 ## Recovery and rollback
 
 These are forward-only schema changes. There is no automatic reverse migration.
-Before hosted application, confirm the staging project's backup/restore position
-in the Supabase dashboard. The live inspection found zero rows in all nine
-public application tables, no Storage objects, and no Storage buckets, so no
-merchant data was present at inspection time. If restoration is needed, restore
-a verified pre-change Supabase backup; if none exists, rebuild this empty
-staging project from its documented baseline and replay this sequence after
-reviewing project-level Auth and API settings. Do not attempt to reverse the
-migration by dropping objects ad hoc.
+The current management connector did not expose the staging project's backup
+retention or restore-point inventory, so a pre-change backup was not
+independently confirmed. The live inspection immediately before application
+found zero rows in all 13 public application tables, zero Auth users, no Storage
+objects and no Storage buckets. If restoration is needed, restore a verified
+pre-change Supabase backup; if none exists, rebuild this empty staging project
+from its documented baseline and replay this sequence after reviewing
+project-level Auth and API settings. Do not attempt to reverse the migration by
+dropping objects ad hoc.
