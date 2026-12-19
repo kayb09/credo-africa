@@ -84,8 +84,34 @@ const C = {
   blue:"#3B6EF8", text:"#F0F4FF", muted:"#6B7A99", red:"#FF6B6B"
 };
 
-const SUPABASE_URL = window.CREDO_SUPABASE_CONFIG?.url || "https://mfvhurvsgnzltkwvmoki.supabase.co";
-const SUPABASE_KEY = window.CREDO_SUPABASE_CONFIG?.key || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1mdmh1cnZzZ256bHRrd3Ztb2tpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA0NTI1MTAsImV4cCI6MjA5NjAyODUxMH0.pTQJ7WXXGMxbsMLSey5JDBV3go10XUhWJXqUBJW2gBo";
+const CREDO_PRODUCTION_HOSTS = new Set([
+  "credo-africa.vercel.app",
+  "credo-africa-karabotsontsi-2364s-projects.vercel.app",
+  "credo-africa-git-main-karabotsontsi-2364s-projects.vercel.app"
+]);
+const CREDO_HOST = window.location.hostname;
+const CREDO_IS_PRODUCTION_HOST = CREDO_PRODUCTION_HOSTS.has(CREDO_HOST);
+const CREDO_IS_LOCAL_TEST_HOST = ["localhost", "127.0.0.1", "::1"].includes(CREDO_HOST);
+const CREDO_IS_VERCEL_PREVIEW_HOST = CREDO_HOST.startsWith("credo-africa-") && CREDO_HOST.endsWith(".vercel.app");
+const CREDO_LOCAL_TEST_CONFIG = CREDO_IS_LOCAL_TEST_HOST ? window.CREDO_SUPABASE_CONFIG : null;
+let CREDO_SUPABASE_CONFIG;
+if (CREDO_LOCAL_TEST_CONFIG) {
+  CREDO_SUPABASE_CONFIG = CREDO_LOCAL_TEST_CONFIG;
+} else if (CREDO_IS_PRODUCTION_HOST) {
+  CREDO_SUPABASE_CONFIG = {
+    url: "https://mfvhurvsgnzltkwvmoki.supabase.co",
+    key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1mdmh1cnZzZ256bHRrd3Ztb2tpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA0NTI1MTAsImV4cCI6MjA5NjAyODUxMH0.pTQJ7WXXGMxbsMLSey5JDBV3go10XUhWJXqUBJW2gBo"
+  };
+} else if (CREDO_IS_VERCEL_PREVIEW_HOST) {
+  CREDO_SUPABASE_CONFIG = {
+    url: "https://hqxgpmopjtgggldolimz.supabase.co",
+    key: "sb_publishable_-WROsSHrk5K4sNe6pWto9Q_HIJa4s4M"
+  };
+} else {
+  throw new Error("Unrecognized Credo deployment host. Authentication has been stopped to protect merchant data.");
+}
+const SUPABASE_URL = CREDO_SUPABASE_CONFIG.url;
+const SUPABASE_KEY = CREDO_SUPABASE_CONFIG.key;
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
 });
