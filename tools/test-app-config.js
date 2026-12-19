@@ -1,4 +1,4 @@
-﻿const assert = require('node:assert/strict');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const html = fs.readFileSync('index.html', 'utf8');
 const js = fs.readFileSync('app.js', 'utf8');
@@ -9,4 +9,8 @@ assert.match(js, /hqxgpmopjtgggldolimz\.supabase\.co/);
 assert.match(js, /mfvhurvsgnzltkwvmoki\.supabase\.co/);
 assert.match(js, /CREDO_IS_VERCEL_PREVIEW_HOST/);
 assert.match(js, /Unrecognized Credo deployment host/);
-console.log('PASS: compiled app is referenced, runtime Babel removed, visible loading fallback present, staging/production routing and unknown-host guard retained.');
+for (const file of ['index.html', 'app.js', 'identity-auth.js']) {
+  assert.ok(fs.existsSync(`public/${file}`), `Missing Vercel static output: ${file}`);
+}
+assert.match(fs.readFileSync('public/index.html', 'utf8'), /\.\/app\.js/);
+console.log('PASS: precompiled app, loading fallback, staging/production routing, unknown-host guard and Vercel public output verified.');
