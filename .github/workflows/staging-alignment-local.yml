@@ -1,0 +1,128 @@
+name: Staging alignment local verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - credo-merchant-identity-v1
+    paths:
+      - 'supabase/staging/**'
+      - 'tools/ci/assert-production-schema.sql'
+      - 'tools/ci/test-production-tenant-isolation.sql'
+      - 'tools/ci/assert-staging-alignment.sql'
+      - 'tests/20_concurrency.sh'
+      - 'tests/30_multi_item.sh'
+      - 'tests/browser/**'
+      - '.github/workflows/staging-alignment-local.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-staging-alignment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.4.0
+      - name: Verify local-only CLI context
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(supabase --version)" = "3.4.0"
+          if [[ -e supabase/.temp/project-ref ]]; then
+            echo 'Hosted project link found; refusing to continue.' >&2
+            exit 1
+          fi
+      - name: Start disposable local Supabase
+        run: supabase start
+      - name: Install PostgreSQL 17 client
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates curl gnupg
+          sudo install -d /usr/share/postgresql-common/pgdg
+          curl --fail --silent --show-error https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            | sudo gpg --dearmor --yes -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17 postgresql-contrib-17
+      - name: Apply the captured staging baseline to disposable local Supabase
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          export DB_URL
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          db = urlparse(os.environ["DB_URL"])
+          if db.hostname not in {"127.0.0.1", "localhost", "::1"} or db.port != 54322:
+              raise SystemExit("Refusing to run staging fixture outside local loopback")
+          print("Verified local-only database endpoint.")
+          PY
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/staging/20261124_public_schema_baseline.sql
+          for migration in supabase/staging/migrations/*.sql; do
+            echo "Applying $migration"
+            psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Assert complete merchant schema, grants, RLS and staging Storage boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          export DB_URL
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tools/ci/assert-production-schema.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tools/ci/assert-staging-alignment.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tools/ci/test-production-tenant-isolation.sql
+      - name: Run stock concurrency and multi-item regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          export DB_URL
+          readarray -t db_fields < <(python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          db = urlparse(os.environ["DB_URL"])
+          if db.hostname not in {"127.0.0.1", "localhost", "::1"} or db.port != 54322:
+              raise SystemExit("Refusing non-local stock test connection")
+          print(db.hostname)
+          print(db.port)
+          print(db.username or "postgres")
+          print(db.password or "")
+          PY
+          )
+          export PGHOST="${db_fields[0]}" PGPORT="${db_fields[1]}" PGUSER="${db_fields[2]}" PGPASSWORD="${db_fields[3]}"
+          export CREDO_ALLOW_LOCAL_ROOT_DB=1
+          bash -n tests/20_concurrency.sh
+          bash -n tests/30_multi_item.sh
+          bash tests/20_concurrency.sh postgres
+          bash tests/30_multi_item.sh postgres
+      - name: Set up Node.js for browser verification
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Playwright and Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-save --package-lock=false @playwright/test@1.58.2 @supabase/supabase-js@2.120.1
+          npx playwright install --with-deps chromium
+      - name: Run merchant auth and end-to-end browser journeys
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          export SUPABASE_URL="$API_URL"
+          export SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-${ANON_KEY:-}}"
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_PUBLISHABLE_KEY"
+          npx playwright test tests/browser/merchant-auth.spec.js tests/browser/merchant-workflows.spec.js --config=playwright.config.js
+      - name: Stop disposable local Supabase
+        if: always()
+        run: supabase stop --no-backup
