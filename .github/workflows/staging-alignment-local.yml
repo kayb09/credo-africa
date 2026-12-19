@@ -36,6 +36,13 @@ jobs:
             echo 'Hosted project link found; refusing to continue.' >&2
             exit 1
           fi
+      - name: Temporarily isolate the production migration chain
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/credo-root-migrations"
+          mv supabase/migrations "$RUNNER_TEMP/credo-root-migrations/migrations"
+          mkdir -p supabase/migrations
       - name: Start disposable local Supabase
         run: supabase start
       - name: Install PostgreSQL 17 client
@@ -123,6 +130,13 @@ jobs:
           test -n "$SUPABASE_URL"
           test -n "$SUPABASE_PUBLISHABLE_KEY"
           npx playwright test tests/browser/merchant-auth.spec.js tests/browser/merchant-workflows.spec.js --config=playwright.config.js
-      - name: Stop disposable local Supabase
+      - name: Stop disposable local Supabase and restore production migrations
         if: always()
-        run: supabase stop --no-backup
+        shell: bash
+        run: |
+          set +e
+          supabase stop --no-backup
+          if [[ -d "$RUNNER_TEMP/credo-root-migrations/migrations" ]]; then
+            rm -rf supabase/migrations
+            mv "$RUNNER_TEMP/credo-root-migrations/migrations" supabase/migrations
+          fi
