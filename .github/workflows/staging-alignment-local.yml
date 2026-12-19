@@ -86,6 +86,7 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tools/ci/assert-production-schema.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tools/ci/assert-staging-alignment.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tools/ci/test-production-tenant-isolation.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tools/ci/seed-stock-concurrency-business.sql
       - name: Run stock concurrency and multi-item regressions
         shell: bash
         run: |
