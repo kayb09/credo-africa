@@ -48,7 +48,7 @@ The same root-chain CI run passed:
 - Multi-item and transaction-isolation regression: **30/30**
 - Concurrency benchmark: 16 clients, 8 seconds, zero deadlocks and a reconciled stock ledger.
 
-The security regression suite, inline JSX syntax check, merchant Auth tests, Recovery Officer authorization tests and isolated merchant identity tests have passed. A separate Chromium-based merchant-screen test has also passed.
+The security regression suite, inline JSX syntax check, merchant Auth tests, Recovery Officer authorization tests and isolated merchant identity tests have passed. A separate Chromium end-to-end test passed against a disposable local Supabase environment, exercising synthetic merchant registration, business onboarding, sale and expense recording, inventory creation, supplier purchasing, stock movement and physical-count variance reconciliation.
 
 These results are technical evidence from isolated test environments. They are not a live production audit, penetration test, legal opinion, POPIA certification or proof of production readiness.
 
