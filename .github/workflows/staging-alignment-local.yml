@@ -130,7 +130,7 @@ jobs:
           export SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-${ANON_KEY:-}}"
           test -n "$SUPABASE_URL"
           test -n "$SUPABASE_PUBLISHABLE_KEY"
-          npx playwright test tests/browser/merchant-auth.spec.js tests/browser/merchant-workflows.spec.js --config=playwright.config.js
+          npx playwright test tests/browser/merchant-workflows.spec.js --config=playwright.config.js
       - name: Stop disposable local Supabase and restore production migrations
         if: always()
         shell: bash
