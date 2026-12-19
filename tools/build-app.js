@@ -1,0 +1,12 @@
+﻿const fs = require('node:fs');
+const path = require('node:path');
+const Babel = require('@babel/standalone');
+const root = path.resolve(__dirname, '..');
+const source = fs.readFileSync(path.join(root, 'app.jsx'), 'utf8');
+const compiled = Babel.transform(source, { presets: ['react'], filename: 'app.jsx' }).code;
+fs.writeFileSync(path.join(root, 'app.js'), `${compiled}\n`, 'utf8');
+const htmlPath = path.join(root, 'index.html');
+let html = fs.readFileSync(htmlPath, 'utf8');
+if (/<script type="text\/babel">/.test(html)) throw new Error('Remove legacy inline Babel script from index.html.');
+if (!html.includes('<script src="./app.js" defer></script>')) throw new Error('Compiled app.js script tag missing from index.html.');
+console.log(`Built app.js from app.jsx (${Buffer.byteLength(compiled)} bytes).`);

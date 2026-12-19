@@ -1,0 +1,12 @@
+﻿const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const html = fs.readFileSync('index.html', 'utf8');
+const js = fs.readFileSync('app.js', 'utf8');
+assert.match(html, /<script src="\.\/app\.js" defer><\/script>/);
+assert.doesNotMatch(html, /babel-standalone/);
+assert.match(html, /Loading Credo Africa/);
+assert.match(js, /hqxgpmopjtgggldolimz\.supabase\.co/);
+assert.match(js, /mfvhurvsgnzltkwvmoki\.supabase\.co/);
+assert.match(js, /CREDO_IS_VERCEL_PREVIEW_HOST/);
+assert.match(js, /Unrecognized Credo deployment host/);
+console.log('PASS: compiled app is referenced, runtime Babel removed, visible loading fallback present, staging/production routing and unknown-host guard retained.');

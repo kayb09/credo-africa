@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "node tools/build-app.js",
+    "check:app": "node --check app.js",
+    "test": "node tools/test-app-config.js && node --check app.js"
+  },
+  "devDependencies": {
+    "@babel/standalone": "7.28.5"
+  }
+}
