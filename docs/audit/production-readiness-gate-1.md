@@ -24,9 +24,17 @@ The completed root-chain CI run on 18 December passed:
 - Multi-item and transaction-isolation regression: **30/30**.
 - 16-client, 8-second concurrency benchmark with zero deadlocks and reconciled stock balance.
 
-The isolated security regression suite, inline JSX parser, merchant Auth client tests, Recovery Officer authorization tests and merchant identity tests passed. A Chromium-based merchant-screen integration run also passed.
+The latest code checkpoint was validated on 19 December 2026:
 
-A repeat root-chain run and a further security run are being executed after the latest documentation and UI changes. They must finish successfully before this checkpoint is treated as final.
+- Root migration chain, schema contract, two-merchant tenant-isolation SQL, PostgreSQL 17 concurrency and multi-item regressions, and the full Chromium merchant journey all passed in [GitHub Actions run 50460899944](https://github.com/kayb09/credo-africa/actions/runs/50460899944), commit `2ce6f5ecfe6587b805fe3a9718c430f5fecb4654`.
+- The separate local Supabase Auth workflow, including Recovery Officer MFA and private role authorization plus Chromium merchant-screen verification, passed in [GitHub Actions run 50460899977](https://github.com/kayb09/credo-africa/actions/runs/50460899977), on the same commit.
+- The isolated security regression workflow passed in [GitHub Actions run 50323501873](https://github.com/kayb09/credo-africa/actions/runs/50323501873).
+- On the café workstation at the same code checkpoint, the product-claims and WhatsApp security tests passed **10/10**, and the Auth client plus Recovery Officer authorization unit tests passed **20/20**.
+- The browser workflow completed **1/1**: synthetic merchant registration, business onboarding, sale, expense, inventory item, supplier purchase, stock movement and physical count with variance reconciliation.
+
+The only later commit in this branch is this 19 December staging-assessment document; it does not change application code or migrations. The café workstation was fast-forwarded to the branch head and its worktree was clean.
+
+These results close the isolated technical validation portion of Gate 1. They do not close the hosted staging, Storage, privacy/legal or operational gates below.
 
 ## Remaining production gates
 
